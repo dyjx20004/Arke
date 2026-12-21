@@ -62,6 +62,8 @@ pub(in crate::explorer) struct Marks {
     /// tile shows two lines of the name.
     pub(in crate::explorer) cut_off: Vec<bool>,
     pub(in crate::explorer) cloud: CloudMarks,
+    /// TortoiseOverlays (SVN/Git) status snapshot for the current folder.
+    pub(in crate::explorer) vcs: crate::custom::vcs::VcsMap,
     /// Which of them need a password to be taken out of their archive (empty outside of one).
     pub(in crate::explorer) locked: Vec<bool>,
     /// The words searched for, to mark in their names; `None` without a search.
@@ -136,6 +138,7 @@ pub(in crate::explorer) struct Decoration {
     shortcut: bool,
     app: Option<Arc<RenderImage>>,
     cloud: Option<CloudStatus>,
+    vcs: Option<arke_custom_vcs::VcsStatus>,
     locked: bool,
     hidden: bool,
     cut: bool,
@@ -168,6 +171,7 @@ impl Explorer {
                 here.is_some_and(|p| self.in_cloud(p)),
                 self.cloud.snapshot(),
             ),
+            vcs: self.vcs.snapshot(),
             locked: self.locked_flags(names),
             words: self.searched_words(),
         }
@@ -299,6 +303,7 @@ impl Explorer {
             shortcut: entry.extension() == "lnk",
             app: marks.apps.get(k).cloned().flatten(),
             cloud: marks.cloud.of(entry),
+            vcs: marks.vcs.get(&entry.name).copied(),
             locked: marks.locked.get(k).copied().unwrap_or(false),
             hidden: entry.dimmed(),
             cut: marks.cut.get(k).copied().unwrap_or(false),
@@ -461,6 +466,8 @@ impl Decoration {
         };
         let visual = if arrow {
             with_link_badge(visual, icon)
+        } else if let Some(status) = self.vcs {
+            crate::custom::vcs_badge::with_vcs_badge(visual, status, icon)
         } else {
             visual
         };

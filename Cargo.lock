@@ -340,6 +340,7 @@ version = "0.14.1"
 dependencies = [
  "accesskit",
  "arke-core",
+ "arke-custom-vcs",
  "arke-indexd",
  "arke-lang",
  "arke-notes",
@@ -410,6 +411,21 @@ dependencies = [
  "thiserror 2.0.21",
  "windows 0.62.2",
  "zip",
+]
+
+[[package]]
+name = "arke-custom-vcs"
+version = "0.0.0"
+dependencies = [
+ "arke-core",
+ "arke-platform",
+ "flume",
+ "log",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]

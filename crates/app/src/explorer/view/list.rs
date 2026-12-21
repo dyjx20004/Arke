@@ -633,6 +633,7 @@ impl Explorer {
     ) -> Vec<Option<Arc<RenderImage>>> {
         self.folder_sizes_shown(entries, range.clone(), cx);
         self.cloud_items_shown(entries, range.clone(), cx);
+        self.vcs_items_shown(entries, range.clone(), cx);
         let Some(dir) = self.current_path().map(Path::to_path_buf) else {
             return Vec::new();
         };

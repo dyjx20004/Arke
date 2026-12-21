@@ -20,6 +20,7 @@ path = "src/main.rs"
 
 [dependencies]
 arke-core.workspace = true
+arke-custom-vcs.workspace = true
 arke-lang.workspace = true
 arke-notes.workspace = true
 arke-platform.workspace = true

@@ -648,6 +648,12 @@ pub(crate) enum AppEvent {
     },
     /// The shell hints that the items of this folder changed (`explorer/cloud.rs`).
     CloudFolderHint(PathBuf),
+    /// TortoiseOverlays statuses read for `checked` items of `dir` (`custom/vcs.rs`).
+    VcsItems {
+        dir: PathBuf,
+        checked: Vec<Arc<str>>,
+        found: Vec<(Arc<str>, arke_custom_vcs::VcsStatus)>,
+    },
     /// What the sync client says of the items `checked` of `dir` (the flag: a folder) beyond their
     /// attributes: still uploading, or holding something online-only (#619, `explorer/cloud.rs`).
     CloudItems {
@@ -1048,7 +1054,7 @@ impl RowFold {
 
 pub(crate) struct Explorer {
     pub(crate) services: Services,
-    events_tx: flume::Sender<AppEvent>,
+    pub(crate) events_tx: flume::Sender<AppEvent>,
     dir_service: DirService,
     /// The search below this folder or across the PC (`search.rs` keeps it).
     pub(crate) search: search::Search,
@@ -1233,6 +1239,8 @@ pub(crate) struct Explorer {
     preview_edge: preview::PaneEdge,
     /// Cloud sync states of the current folder (`explorer/cloud.rs`).
     pub(crate) cloud: cloud::CloudStates,
+    /// TortoiseOverlays (SVN/Git) badge states of the current folder (`custom/vcs.rs`).
+    pub(crate) vcs: crate::custom::vcs::VcsStates,
     /// The window, pane, preview and column sizes the last render worked out (`view.rs` keeps
     /// them).
     pub(crate) measured: view::Measured,
@@ -1482,8 +1490,12 @@ impl Explorer {
             // Quick Look is a transient overlay: switching to another window closes it, so it's
             // never found still open (and taking over clicks) on return.
             cx.observe_window_activation(window, |this, window, cx| {
-                if !window.is_window_active() {
+                let active = window.is_window_active();
+                if !active {
                     this.close_quick_look(cx);
+                }
+                if this.vcs.became_active(active) {
+                    this.invalidate_vcs(Some(std::time::Duration::from_millis(300)), cx);
                 }
             }),
         ];
@@ -1611,6 +1623,7 @@ impl Explorer {
             preview,
             preview_edge: preview::PaneEdge::default(),
             cloud: cloud::CloudStates::default(),
+            vcs: crate::custom::vcs::VcsStates::default(),
             measured: view::Measured::new(),
             refresh_flash: refresh_flash::RefreshFlash::default(),
             show_loading: false,

@@ -59,6 +59,7 @@ impl Explorer {
             AppEvent::ShellCommandDone => {
                 let places = self.places.to_vec();
                 crate::quick_access::refresh_after_command(&self.services.shell, places, cx);
+                self.invalidate_vcs(Some(Duration::from_millis(500)), cx);
             }
             AppEvent::DiskSpace(spaces) => {
                 // A drive's new space, where it changed.
@@ -161,6 +162,11 @@ impl Explorer {
                 self.handle_cloud_scan(dir, version, scan, cx);
             }
             AppEvent::CloudFolderHint(dir) => self.cloud_folder_hint(&dir),
+            AppEvent::VcsItems {
+                dir,
+                checked,
+                found,
+            } => self.handle_vcs_items(&dir, &checked, &found, cx),
             AppEvent::CloudItems {
                 dir,
                 checked,

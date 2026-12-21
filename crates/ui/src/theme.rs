@@ -1761,6 +1761,54 @@ pub fn link_edge() -> Rgba {
 pub fn link_arrow() -> Rgba {
     hex(0x0f8bdb)
 }
+/// Foreground glyph on standard TortoiseOverlays VCS status badges.
+pub fn vcs_glyph() -> Rgba {
+    hex(0xffffff)
+}
+/// Foreground glyph on the yellow warning conflict badge.
+pub fn vcs_conflict_glyph() -> Rgba {
+    hex(0x1f1900)
+}
+/// TortoiseOverlays badge color for tracked, clean items.
+pub fn vcs_normal() -> Rgba {
+    hex(0x28a745)
+}
+/// TortoiseOverlays badge color for locally modified items.
+pub fn vcs_modified() -> Rgba {
+    hex(0xd93025)
+}
+/// TortoiseOverlays badge color for conflicted items.
+pub fn vcs_conflict() -> Rgba {
+    hex(0xf5b800)
+}
+/// TortoiseOverlays badge color for unversioned items.
+pub fn vcs_unversioned() -> Rgba {
+    hex(0x2b7de9)
+}
+/// TortoiseOverlays badge color for newly added items.
+pub fn vcs_added() -> Rgba {
+    hex(0x1e88e5)
+}
+/// TortoiseOverlays badge color for deleted items.
+pub fn vcs_deleted() -> Rgba {
+    hex(0xc62828)
+}
+/// TortoiseOverlays badge color for locked items.
+pub fn vcs_locked() -> Rgba {
+    hex(0xd99b00)
+}
+/// TortoiseOverlays badge color for ignored items.
+pub fn vcs_ignored() -> Rgba {
+    hex(0x6e7681)
+}
+/// TortoiseOverlays badge color for read-only / needs-lock items.
+pub fn vcs_readonly() -> Rgba {
+    hex(0x7c8590)
+}
+/// Subtle outer ring separating a VCS badge from folder icons in both light and dark themes.
+pub fn vcs_ring() -> Rgba {
+    surface()
+}
 /// Cloud file available on this device (status icon, always paired with an icon).
 pub fn synced() -> Rgba {
     p().synced

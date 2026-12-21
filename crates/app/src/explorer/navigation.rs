@@ -896,6 +896,7 @@ impl Explorer {
         self.folder_sizes.invalidate();
         self.refresh_asked_sizes(cx);
         self.revisit_cloud_folder();
+        self.invalidate_vcs(None, cx);
         self.reload(cx);
         // Once the listing lands, the list shows it was refreshed (#612).
         self.await_refresh_flash();

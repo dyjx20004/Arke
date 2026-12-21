@@ -50,6 +50,19 @@ pub(crate) fn run_phone_host() -> bool {
     true
 }
 
+/// `arke.exe --vcs-host`: queries TortoiseOverlays (SVN/Git) status badges in isolation.
+#[cfg(windows)]
+pub(crate) fn run_vcs_host() -> bool {
+    if std::env::args_os()
+        .nth(1)
+        .is_none_or(|a| a != arke_custom_vcs::HOST_ARG)
+    {
+        return false;
+    }
+    arke_custom_vcs::run_host();
+    true
+}
+
 /// `arke.exe --shell-host`: the menu process. No window, no residency or settings; only serves menu
 /// requests from Arke.
 #[cfg(windows)]
@@ -99,6 +112,12 @@ pub(crate) fn run_shell_host() -> bool {
 /// There is no phone host here: never this process's job.
 #[cfg(not(windows))]
 pub(crate) fn run_phone_host() -> bool {
+    false
+}
+
+/// There is no VCS overlay host on non-Windows platforms.
+#[cfg(not(windows))]
+pub(crate) fn run_vcs_host() -> bool {
     false
 }
 

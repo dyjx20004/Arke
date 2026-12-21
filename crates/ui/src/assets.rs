@@ -77,6 +77,16 @@ icons![
     LinkBadgeFill => "link-badge-fill",
     LinkBadgeFrame => "link-badge-frame",
     LinkBadgeArrow => "link-badge-arrow",
+    // TortoiseOverlays VCS status badge layers (plate + glyph)
+    VcsBadgeCircle => "vcs-badge-circle",
+    VcsBadgeTriangle => "vcs-badge-triangle",
+    VcsGlyphCheck => "vcs-glyph-check",
+    VcsGlyphBang => "vcs-glyph-bang",
+    VcsGlyphQuestion => "vcs-glyph-question",
+    VcsGlyphPlus => "vcs-glyph-plus",
+    VcsGlyphCross => "vcs-glyph-cross",
+    VcsGlyphMinus => "vcs-glyph-minus",
+    VcsGlyphLock => "vcs-glyph-lock",
     // The play mark on a video's thumbnail in the icons view (#481)
     PlayBadge => "play-badge",
     // Quick Look's video controls (#37); play is the badge's mark
