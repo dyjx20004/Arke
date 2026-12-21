@@ -1,3 +1,4 @@
 # Release settings read by `cargo xtask`.
 # repo: GitHub repo (owner/name) that hosts releases; builds check it for updates.
-repo = "Koimsurai/Arke"
+# Empty on custom/main so official updates never overwrite custom builds.
+repo = ""
