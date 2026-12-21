@@ -8,7 +8,7 @@ name: release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "!v*-custom.*"]
 
 permissions:
   contents: read

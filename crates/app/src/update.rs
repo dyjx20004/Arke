@@ -57,10 +57,15 @@ impl Version {
         })
     }
 
+    /// Whether this is a custom fork release (`x.y.z-custom.N`).
+    fn is_custom(&self) -> bool {
+        self.pre.first().map(String::as_str) == Some("custom")
+    }
+
     /// Channel of this version (from the pre-release tag).
     pub(crate) fn channel(&self) -> Channel {
         match self.pre.first().map(String::as_str) {
-            None => Channel::Stable,
+            None | Some("custom") => Channel::Stable,
             Some("rc") => Channel::Rc,
             Some(_) => Channel::Nightly,
         }
@@ -75,29 +80,33 @@ impl PartialOrd for Version {
 
 impl Ord for Version {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.core.cmp(&other.core).then_with(|| {
-            // No pre-release tag ranks higher; otherwise compare segment by segment (numbers
-            // numerically).
-            match (self.pre.is_empty(), other.pre.is_empty()) {
-                (true, true) => Ordering::Equal,
-                (true, false) => Ordering::Greater,
-                (false, true) => Ordering::Less,
-                (false, false) => {
-                    for (a, b) in self.pre.iter().zip(&other.pre) {
-                        let order = match (a.parse::<u64>(), b.parse::<u64>()) {
-                            (Ok(x), Ok(y)) => x.cmp(&y),
-                            (Ok(_), Err(_)) => Ordering::Less,
-                            (Err(_), Ok(_)) => Ordering::Greater,
-                            (Err(_), Err(_)) => a.cmp(b),
-                        };
-                        if order != Ordering::Equal {
-                            return order;
-                        }
-                    }
-                    self.pre.len().cmp(&other.pre.len())
-                }
+        let rank = |v: &Self| {
+            if v.pre.is_empty() {
+                1u8
+            } else if v.is_custom() {
+                2u8
+            } else {
+                0u8
             }
-        })
+        };
+        self.core
+            .cmp(&other.core)
+            .then_with(|| rank(self).cmp(&rank(other)))
+            .then_with(|| {
+                // Within the same rank, compare pre-release segments (numbers numerically).
+                for (a, b) in self.pre.iter().zip(&other.pre) {
+                    let order = match (a.parse::<u64>(), b.parse::<u64>()) {
+                        (Ok(x), Ok(y)) => x.cmp(&y),
+                        (Ok(_), Err(_)) => Ordering::Less,
+                        (Err(_), Ok(_)) => Ordering::Greater,
+                        (Err(_), Err(_)) => a.cmp(b),
+                    };
+                    if order != Ordering::Equal {
+                        return order;
+                    }
+                }
+                self.pre.len().cmp(&other.pre.len())
+            })
     }
 }
 
@@ -1863,6 +1872,25 @@ fn unix_now() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn custom_versions_rank_above_base_and_stay_stable() {
+        let rc = Version::parse("0.14.1-rc.1").unwrap();
+        let base = Version::parse("0.14.1").unwrap();
+        let c1 = Version::parse("0.14.1-custom.1").unwrap();
+        let c2 = Version::parse("0.14.1-custom.2").unwrap();
+        let c10 = Version::parse("0.14.1-custom.10").unwrap();
+        let next = Version::parse("0.14.2").unwrap();
+        let next_c1 = Version::parse("0.14.2-custom.1").unwrap();
+
+        assert_eq!(c1.channel(), Channel::Stable);
+        assert!(rc < base);
+        assert!(base < c1);
+        assert!(c1 < c2);
+        assert!(c2 < c10);
+        assert!(c10 < next);
+        assert!(next < next_c1);
+    }
 
     /// The hourly timer checks on every tick, even one a little early, and never twice in a row
     /// right after a check (a restart soon after starting doesn't ask GitHub again).

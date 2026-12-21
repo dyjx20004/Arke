@@ -1,0 +1,121 @@
+# Pushing a v*-custom.* tag (e.g. v0.14.1-custom.1) builds, signs, and publishes
+# the custom Windows x64 fork release to GitHub Releases.
+name: custom-release
+
+on:
+  push:
+    tags: ["v*-custom.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (e.g. v0.14.1-custom.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: custom-release-x64
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.tag || github.ref_name }}"
+          if ($tag -notmatch '^v\d+\.\d+\.\d+-custom\.\d+$') {
+            throw "Tag must match v<major>.<minor>.<patch>-custom.<N>, got: $tag"
+          }
+          $version = $tag.TrimStart('v')
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Verify signing secret matches built-in public key
+        shell: pwsh
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:MINISIGN_SECRET_KEY)) {
+            throw "Missing GitHub Secret: MINISIGN_SECRET_KEY"
+          }
+          cargo xtask sign-check
+
+      - name: Build release exe
+        shell: pwsh
+        env:
+          ARKE_VERSION: ${{ steps.ver.outputs.version }}
+          ARKE_CHANNEL: stable
+          ARKE_RELEASES_REPO: ${{ github.repository }}
+        run: |
+          cargo build --release --locked --bin arke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install Inno Setup
+        uses: ./.github/actions/install-inno-setup
+
+      - name: Package portable exe, installer, checksums, and signatures
+        shell: pwsh
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          $version = "${{ steps.ver.outputs.version }}"
+          $dist = Join-Path $PWD "dist"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+
+          $exeAsset = "arke-$version.exe"
+          $exePath  = Join-Path $dist $exeAsset
+          Copy-Item "target\release\arke.exe" $exePath -Force
+
+          # Build installer with Inno Setup
+          $setupAsset = "arke-$version-setup.exe"
+          $setupPath  = Join-Path $dist $setupAsset
+          & iscc "/DAppVersion=$version" "/DArch=x64" "/DSourceExe=$exePath" "/O$dist" "installer\arke.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          # Release notes
+          $notesAsset = "arke-$version-notes.md"
+          $notesPath  = Join-Path $dist $notesAsset
+          $commits = git log -n 10 --pretty=format:"- %s"
+          @(
+            "### Arke $version",
+            "",
+            $commits
+          ) | Set-Content -Path $notesPath -Encoding UTF8
+
+          # SHA-256 + minisign signatures
+          foreach ($item in @($exeAsset, $setupAsset)) {
+            $full = Join-Path $dist $item
+            $hash = (Get-FileHash $full -Algorithm SHA256).Hash.ToLower()
+            "$hash  $item" | Set-Content -Path "$full.sha256" -Encoding ASCII
+            cargo xtask sign-file $full $item $version
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          cargo xtask sign-file $notesPath $notesAsset $version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Get-ChildItem $dist | Format-Table Name, Length
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $version = "${{ steps.ver.outputs.version }}"
+          $notes = "dist\arke-$version-notes.md"
+          $files = Get-ChildItem "dist\*" -File | ForEach-Object { $_.FullName }
+          gh release create $tag $files --title "Arke $version" --notes-file $notes --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

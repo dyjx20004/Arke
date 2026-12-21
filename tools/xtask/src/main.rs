@@ -1150,6 +1150,20 @@ fn cmd_sign_check() -> Result<()> {
     Ok(())
 }
 
+/// Signs one file for a custom release: `cargo xtask sign-file <file> <asset> <version>`.
+fn cmd_sign_file(args: &[String]) -> Result<()> {
+    let [file, asset, version] = args else {
+        return Err(anyhow!(
+            "usage: cargo xtask sign-file <file> <asset> <version>"
+        ));
+    };
+    let key = signing_key()?;
+    check_key(&key)?;
+    let sig = sign(Path::new(file), asset, version, &key)?;
+    println!("{}", sig.display());
+    Ok(())
+}
+
 /// Where Arke's update public keys are (`KEYS`).
 const UPDATE_KEYS_FILE: &str = "crates/app/src/update_sig.rs";
 
@@ -1609,6 +1623,7 @@ fn main() -> ExitCode {
         Some("build") => cmd_build(rest).map(|_| ()),
         Some("publish") => cmd_publish(rest),
         Some("sign-check") => cmd_sign_check(),
+        Some("sign-file") => cmd_sign_file(rest),
         Some("gpui-patches") => gpui_patches::run(&root(), rest),
         _ => Err(anyhow!(
             "usage: cargo xtask <change|status|version|release-version|i18n|licenses|build|publish|sign-check|gpui-patches> ..."
