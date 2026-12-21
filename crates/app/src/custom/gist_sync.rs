@@ -13,12 +13,35 @@ use crate::platform::http;
 pub(crate) const GIST_DESCRIPTION: &str = "Arke Settings Sync";
 /// Fixed file name inside the private Gist.
 pub(crate) const GIST_FILENAME: &str = "arke-settings-sync.json";
+/// Public OAuth App client ID (Device Flow enabled, no client secret needed).
+pub(crate) const OAUTH_CLIENT_ID: &str = "Ov23linKLXYRKLw4iFNL";
 /// Synthetic location key stored in Windows Credential Manager (`Arke:davs://github-sync@api.github.com:443`).
 const TOKEN_LOCATION: &str = "davs://github-sync@api.github.com:443";
 /// Max avatar image download size (2 MiB).
 const MAX_AVATAR_BYTES: usize = 2 * 1024 * 1024;
 /// Envelope schema version.
 pub(crate) const ENVELOPE_SCHEMA: u32 = 1;
+
+/// Response from `POST https://github.com/login/device/code`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DeviceCode {
+    pub(crate) code: String,
+    pub(crate) user_code: String,
+    pub(crate) verification_uri: String,
+    pub(crate) expires_in: u64,
+    pub(crate) interval: u64,
+}
+
+/// Outcome of one Device Flow token poll request.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PollResult {
+    Pending,
+    SlowDown(u64),
+    Authorized(String),
+    Denied,
+    Expired,
+    Error(SyncError),
+}
 
 /// GitHub account profile returned by `GET /user`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -186,6 +209,101 @@ fn request_json(
     let parsed: Value =
         serde_json::from_str(&text).map_err(|e| SyncError::BadResponse(e.to_string()))?;
     Ok((status, parsed))
+}
+
+fn form_post_json(url: &str, body: &str) -> Result<Value, SyncError> {
+    let headers = [
+        "Accept: application/json",
+        "Content-Type: application/x-www-form-urlencoded",
+    ];
+    let (status, text) = http::request_text("POST", url, &headers, Some(body.as_bytes()))
+        .map_err(|e| SyncError::Network(e.to_string()))?;
+    if !(200..300).contains(&status) {
+        return Err(map_status(status, &text));
+    }
+    serde_json::from_str(&text).map_err(|e| SyncError::BadResponse(e.to_string()))
+}
+
+fn parse_device_code(value: &Value) -> Result<DeviceCode, SyncError> {
+    let code = value
+        .get("device_code")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| SyncError::BadResponse("missing device_code".to_owned()))?
+        .to_owned();
+    let user_code = value
+        .get("user_code")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| SyncError::BadResponse("missing user_code".to_owned()))?
+        .to_owned();
+    let verification_uri = value
+        .get("verification_uri")
+        .and_then(Value::as_str)
+        .filter(|s| s.starts_with("https://"))
+        .unwrap_or("https://github.com/login/device")
+        .to_owned();
+    let expires_in = value
+        .get("expires_in")
+        .and_then(Value::as_u64)
+        .unwrap_or(900);
+    let interval = value
+        .get("interval")
+        .and_then(Value::as_u64)
+        .unwrap_or(5)
+        .max(1);
+    Ok(DeviceCode {
+        code,
+        user_code,
+        verification_uri,
+        expires_in,
+        interval,
+    })
+}
+
+fn parse_poll_response(value: &Value) -> PollResult {
+    if let Some(token) = value
+        .get("access_token")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+    {
+        return PollResult::Authorized(token.to_owned());
+    }
+    match value.get("error").and_then(Value::as_str) {
+        Some("authorization_pending") => PollResult::Pending,
+        Some("slow_down") => {
+            let interval = value.get("interval").and_then(Value::as_u64).unwrap_or(10);
+            PollResult::SlowDown(interval.max(5))
+        }
+        Some("access_denied") => PollResult::Denied,
+        Some("expired_token") => PollResult::Expired,
+        Some(other) => {
+            let desc = value
+                .get("error_description")
+                .and_then(Value::as_str)
+                .unwrap_or(other);
+            PollResult::Error(SyncError::BadResponse(desc.to_owned()))
+        }
+        None => PollResult::Error(SyncError::BadResponse("empty oauth response".to_owned())),
+    }
+}
+
+/// Starts GitHub OAuth Device Flow requesting only the `gist` scope.
+pub(crate) fn request_device_code() -> Result<DeviceCode, SyncError> {
+    let body = format!("client_id={OAUTH_CLIENT_ID}&scope=gist");
+    let value = form_post_json("https://github.com/login/device/code", &body)?;
+    parse_device_code(&value)
+}
+
+/// Polls GitHub once to check whether the user finished authorizing `device_code`.
+pub(crate) fn poll_device_token(device_code: &str) -> PollResult {
+    let body = format!(
+        "client_id={OAUTH_CLIENT_ID}&device_code={device_code}&grant_type=urn:ietf:params:oauth:grant-type:device_code"
+    );
+    match form_post_json("https://github.com/login/oauth/access_token", &body) {
+        Ok(value) => parse_poll_response(&value),
+        Err(err) => PollResult::Error(err),
+    }
 }
 
 /// Fetches the authenticated GitHub user's profile.
@@ -379,5 +497,40 @@ mod tests {
         assert_eq!(parsed.envelope.hash, "abc123");
         assert_eq!(parsed.envelope.device, "PC-1");
         assert_eq!(parsed.envelope.settings["theme"], "dark");
+    }
+
+    #[test]
+    fn device_code_and_poll_responses_parse() {
+        let code = parse_device_code(&json!({
+            "device_code": "dc_1",
+            "user_code": "ABCD-1234",
+            "verification_uri": "https://github.com/login/device",
+            "expires_in": 900,
+            "interval": 5
+        }))
+        .unwrap();
+        assert_eq!(code.user_code, "ABCD-1234");
+        assert_eq!(code.interval, 5);
+
+        assert_eq!(
+            parse_poll_response(&json!({ "error": "authorization_pending" })),
+            PollResult::Pending
+        );
+        assert_eq!(
+            parse_poll_response(&json!({ "error": "slow_down", "interval": 12 })),
+            PollResult::SlowDown(12)
+        );
+        assert_eq!(
+            parse_poll_response(&json!({ "error": "access_denied" })),
+            PollResult::Denied
+        );
+        assert_eq!(
+            parse_poll_response(&json!({ "error": "expired_token" })),
+            PollResult::Expired
+        );
+        assert_eq!(
+            parse_poll_response(&json!({ "access_token": "gho_abc" })),
+            PollResult::Authorized("gho_abc".to_owned())
+        );
     }
 }

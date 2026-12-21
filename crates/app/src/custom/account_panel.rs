@@ -210,6 +210,7 @@ pub(crate) fn rail_account_entry(cx: &App) -> AnyElement {
 pub(crate) struct AccountPanel {
     token_input: Entity<TextInput>,
     nickname_input: Entity<TextInput>,
+    manual_token: bool,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
 }
@@ -252,6 +253,7 @@ impl AccountPanel {
         Self {
             token_input,
             nickname_input,
+            manual_token: false,
             focus,
             _subs: subs,
         }
@@ -311,15 +313,101 @@ impl AccountPanel {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "lays out OAuth login button, error banner, and collapsible manual token input"
+    )]
     fn render_unlinked(
         &self,
         busy: bool,
         status: &SyncStatus,
+        device: Option<&crate::custom::account::DeviceLogin>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let error_text = match status {
             SyncStatus::Error(err) => Some(format_error(err)),
             _ => None,
+        };
+        if let Some(login) = device {
+            let user_code = login.user_code.clone();
+            let code_for_copy = user_code.clone();
+            let uri_for_open = login.verification_uri.clone();
+            return div()
+                .flex()
+                .flex_col()
+                .gap(theme::s_12())
+                .child(
+                    div()
+                        .text_size(theme::fs_12())
+                        .text_color(theme::text_muted())
+                        .child(t!("account.device_waiting").into_owned()),
+                )
+                .child(
+                    div()
+                        .py(theme::s_12())
+                        .px(theme::s_16())
+                        .rounded(theme::r_8())
+                        .bg(theme::surface())
+                        .border_1()
+                        .border_color(theme::signal())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_size(theme::fs_20())
+                        .text_color(theme::text())
+                        .child(user_code),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(theme::s_8())
+                        .child(
+                            Button::new("account-copy-code", t!("account.copy_code"))
+                                .variant(ButtonVariant::Primary)
+                                .size(ButtonSize::Small)
+                                .on_click(move |_, _, cx| {
+                                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                                        code_for_copy.clone(),
+                                    ));
+                                }),
+                        )
+                        .child(
+                            Button::new("account-open-verify", t!("account.open_browser"))
+                                .size(ButtonSize::Small)
+                                .on_click(move |_, _, cx| {
+                                    crate::workspace::update_page::open_url(&uri_for_open, cx);
+                                }),
+                        )
+                        .child(
+                            Button::new("account-cancel-login", t!("account.cancel_login"))
+                                .variant(ButtonVariant::Subtle)
+                                .size(ButtonSize::Small)
+                                .on_click(|_, _, cx| {
+                                    if let Some(store) = AccountStore::try_global(cx) {
+                                        store.update(cx, AccountStore::cancel_device_login);
+                                    }
+                                }),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_size(theme::fs_11())
+                        .text_color(theme::text_subtle())
+                        .child(t!("account.token_storage_note").into_owned()),
+                )
+                .into_any_element();
+        }
+        let manual = self.manual_token;
+        let sign_in_label = if busy {
+            t!("account.status_syncing")
+        } else {
+            t!("account.sign_in_github")
+        };
+        let toggle_label = if manual {
+            t!("account.hide_manual_token")
+        } else {
+            t!("account.use_manual_token")
         };
         div()
             .flex()
@@ -329,31 +417,18 @@ impl AccountPanel {
                 div()
                     .text_size(theme::fs_12())
                     .text_color(theme::text_muted())
-                    .child(t!("account.sync_hint").into_owned()),
+                    .child(t!("account.oauth_hint").into_owned()),
             )
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(theme::s_6())
-                    .child(
-                        div()
-                            .text_size(theme::fs_12())
-                            .text_color(theme::text())
-                            .child(t!("account.token_label").into_owned()),
-                    )
-                    .child(
-                        div()
-                            .h(theme::h_ctl())
-                            .px(theme::s_8())
-                            .flex()
-                            .items_center()
-                            .rounded(theme::r_8())
-                            .bg(theme::surface())
-                            .border_1()
-                            .border_color(theme::line())
-                            .child(self.token_input.clone()),
-                    ),
+                Button::new("account-oauth-login", sign_in_label)
+                    .variant(ButtonVariant::Primary)
+                    .size(ButtonSize::Regular)
+                    .disabled(busy)
+                    .on_click(|_, _, cx| {
+                        if let Some(store) = AccountStore::try_global(cx) {
+                            store.update(cx, AccountStore::start_device_login);
+                        }
+                    }),
             )
             .children(error_text.map(|msg| {
                 div()
@@ -367,12 +442,49 @@ impl AccountPanel {
                     .child(msg)
             }))
             .child(
-                Button::new("account-connect", t!("account.connect"))
-                    .variant(ButtonVariant::Primary)
-                    .size(ButtonSize::Regular)
-                    .disabled(busy)
-                    .on_click(cx.listener(|this, _, _, cx| this.submit_connect(cx))),
+                div().flex().items_center().justify_between().child(
+                    Button::new("account-toggle-manual", toggle_label)
+                        .variant(ButtonVariant::Subtle)
+                        .size(ButtonSize::Small)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.manual_token = !this.manual_token;
+                            cx.notify();
+                        })),
+                ),
             )
+            .when(manual, |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(theme::s_6())
+                        .child(
+                            div()
+                                .text_size(theme::fs_12())
+                                .text_color(theme::text_muted())
+                                .child(t!("account.token_label").into_owned()),
+                        )
+                        .child(
+                            div()
+                                .h(theme::h_ctl())
+                                .px(theme::s_8())
+                                .flex()
+                                .items_center()
+                                .rounded(theme::r_8())
+                                .bg(theme::surface())
+                                .border_1()
+                                .border_color(theme::line())
+                                .child(self.token_input.clone()),
+                        )
+                        .child(
+                            Button::new("account-connect", t!("account.connect"))
+                                .variant(ButtonVariant::Standard)
+                                .size(ButtonSize::Small)
+                                .disabled(busy)
+                                .on_click(cx.listener(|this, _, _, cx| this.submit_connect(cx))),
+                        ),
+                )
+            })
             .child(
                 div()
                     .text_size(theme::fs_11())
@@ -684,9 +796,14 @@ impl Render for AccountPanel {
         let Some(store) = AccountStore::try_global(cx) else {
             return div().into_any_element();
         };
-        let (connected, busy, status) = {
+        let (connected, busy, status, device_login) = {
             let read = store.read(cx);
-            (read.connected, read.busy, read.status.clone())
+            (
+                read.connected,
+                read.busy,
+                read.status.clone(),
+                read.device_login.clone(),
+            )
         };
         let close_store = store;
 
@@ -731,7 +848,7 @@ impl Render for AccountPanel {
             .child(if connected {
                 self.render_connected(cx)
             } else {
-                self.render_unlinked(busy, &status, cx)
+                self.render_unlinked(busy, &status, device_login.as_ref(), cx)
             })
             .into_any_element()
     }

@@ -5,16 +5,18 @@
 //! `settings.json` (so portable mode works automatically).
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
-use gpui::{App, AppContext, Context, Entity, Global, Task};
+use gpui::{App, AppContext, ClipboardItem, Context, Entity, Global, Task};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::custom::gist_sync::{
-    SyncDecision, SyncEnvelope, SyncError, build_envelope, create_sync_gist, decide_sync,
-    delete_token, download_avatar, fetch_user, find_sync_gist, load_token, save_token, unix_now,
-    update_sync_gist,
+    PollResult, SyncDecision, SyncEnvelope, SyncError, build_envelope, create_sync_gist,
+    decide_sync, delete_token, download_avatar, fetch_user, find_sync_gist, load_token,
+    poll_device_token, request_device_code, save_token, unix_now, update_sync_gist,
 };
 use crate::custom::sync_scope;
 use crate::settings::{Settings, SettingsStore};
@@ -81,6 +83,13 @@ pub(crate) enum SyncStatus {
     Error(SyncError),
 }
 
+/// Active GitHub OAuth Device Flow session waiting for browser approval.
+#[derive(Clone, Debug)]
+pub(crate) struct DeviceLogin {
+    pub(crate) user_code: String,
+    pub(crate) verification_uri: String,
+}
+
 /// Global handle to the `AccountStore` entity.
 pub(crate) struct GlobalAccount(pub(crate) Entity<AccountStore>);
 
@@ -100,10 +109,12 @@ pub(crate) struct AccountStore {
     pub(crate) panel_open: bool,
     pub(crate) loaded: bool,
     pub(crate) busy: bool,
+    pub(crate) device_login: Option<DeviceLogin>,
     meta_path: Option<PathBuf>,
     avatar_file: Option<PathBuf>,
     upload_task: Option<Task<()>>,
     startup_task: Option<Task<()>>,
+    cancel_login: Arc<AtomicBool>,
     applying_remote: bool,
 }
 
@@ -276,10 +287,12 @@ impl AccountStore {
             panel_open: false,
             loaded: false,
             busy: false,
+            device_login: None,
             meta_path: meta_path.clone(),
             avatar_file: avatar_file.clone(),
             upload_task: None,
             startup_task: None,
+            cancel_login: Arc::new(AtomicBool::new(false)),
             applying_remote: false,
         });
         cx.set_global(GlobalAccount(store.clone()));
@@ -412,6 +425,134 @@ impl AccountStore {
         self.upload_task = Some(task);
     }
 
+    /// Starts GitHub OAuth Device Flow: opens the browser, copies the code, and polls until signed in.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "coordinates device code request, clipboard/browser launch, and token polling"
+    )]
+    pub(crate) fn start_device_login(&mut self, cx: &mut Context<Self>) {
+        if self.busy || self.device_login.is_some() {
+            return;
+        }
+        self.busy = true;
+        self.status = SyncStatus::Syncing;
+        self.cancel_login = Arc::new(AtomicBool::new(false));
+        let cancel = Arc::clone(&self.cancel_login);
+        cx.notify();
+
+        let (tx, rx) = flume::bounded(1);
+        let _ = std::thread::Builder::new()
+            .name("account-device-code".into())
+            .spawn(move || {
+                let _ = tx.send(request_device_code());
+            });
+
+        cx.spawn(async move |this, cx| {
+            let Ok(result) = rx.recv_async().await else {
+                return;
+            };
+            let code = match result {
+                Ok(code) => code,
+                Err(err) => {
+                    let _ = this.update(cx, |store, cx| {
+                        store.busy = false;
+                        store.status = SyncStatus::Error(err);
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            let user_code = code.user_code.clone();
+            let uri = code.verification_uri.clone();
+            let _ = this.update(cx, |store, cx| {
+                if cancel.load(Ordering::Relaxed) {
+                    store.busy = false;
+                    store.status = SyncStatus::Unlinked;
+                    cx.notify();
+                    return;
+                }
+                cx.write_to_clipboard(ClipboardItem::new_string(user_code.clone()));
+                crate::workspace::update_page::open_url(&uri, cx);
+                store.device_login = Some(DeviceLogin {
+                    user_code,
+                    verification_uri: uri,
+                });
+                cx.notify();
+            });
+            if cancel.load(Ordering::Relaxed) {
+                return;
+            }
+
+            let (ptx, prx) = flume::bounded(1);
+            let cancel_poll = Arc::clone(&cancel);
+            let _ = std::thread::Builder::new()
+                .name("account-device-poll".into())
+                .spawn(move || {
+                    let deadline = Instant::now() + Duration::from_secs(code.expires_in.max(60));
+                    let mut interval = code.interval.max(1);
+                    while Instant::now() < deadline && !cancel_poll.load(Ordering::Relaxed) {
+                        std::thread::sleep(Duration::from_secs(interval));
+                        if cancel_poll.load(Ordering::Relaxed) {
+                            let _ = ptx.send(None);
+                            return;
+                        }
+                        match poll_device_token(&code.code) {
+                            PollResult::Pending => {}
+                            PollResult::SlowDown(next) => interval = next.max(interval + 1),
+                            PollResult::Authorized(token) => {
+                                let _ = ptx.send(Some(Ok(token)));
+                                return;
+                            }
+                            PollResult::Denied => {
+                                let _ = ptx.send(Some(Err(SyncError::Unauthorized)));
+                                return;
+                            }
+                            PollResult::Expired => {
+                                let _ = ptx.send(Some(Err(SyncError::BadResponse(
+                                    "device code expired".to_owned(),
+                                ))));
+                                return;
+                            }
+                            PollResult::Error(err) => {
+                                let _ = ptx.send(Some(Err(err)));
+                                return;
+                            }
+                        }
+                    }
+                    let _ = ptx.send(None);
+                });
+
+            let Ok(poll_outcome) = prx.recv_async().await else {
+                return;
+            };
+            let _ = this.update(cx, |store, cx| {
+                store.device_login = None;
+                store.busy = false;
+                match poll_outcome {
+                    Some(Ok(token)) => store.connect(token, cx),
+                    Some(Err(err)) => {
+                        store.status = SyncStatus::Error(err);
+                        cx.notify();
+                    }
+                    None => {
+                        store.status = SyncStatus::Unlinked;
+                        cx.notify();
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Cancels an active GitHub OAuth Device Flow attempt.
+    pub(crate) fn cancel_device_login(&mut self, cx: &mut Context<Self>) {
+        self.cancel_login.store(true, Ordering::Relaxed);
+        self.device_login = None;
+        self.busy = false;
+        self.status = SyncStatus::Unlinked;
+        cx.notify();
+    }
+
     /// Connects a GitHub PAT, fetches profile + avatar, saves token in Credential Manager, and syncs.
     pub(crate) fn connect(&mut self, raw_token: String, cx: &mut Context<Self>) {
         let token = raw_token.trim().to_owned();
@@ -483,6 +624,8 @@ impl AccountStore {
 
     /// Removes the stored token from Credential Manager and resets sync state.
     pub(crate) fn disconnect(&mut self, cx: &mut Context<Self>) {
+        self.cancel_login.store(true, Ordering::Relaxed);
+        self.device_login = None;
         self.upload_task = None;
         self.startup_task = None;
         self.connected = false;
