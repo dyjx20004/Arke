@@ -82,7 +82,8 @@ jobs:
           # Build installer with Inno Setup
           $setupAsset = "arke-$version-setup.exe"
           $setupPath  = Join-Path $dist $setupAsset
-          & iscc "/DAppVersion=$version" "/DArch=x64" "/DSourceExe=$exePath" "/O$dist" "installer\arke.iss"
+          $iscc = if ($env:ISCC) { $env:ISCC } else { "iscc" }
+          & $iscc "/DAppVersion=$version" "/DArch=x64" "/DSourceExe=$exePath" "/O$dist" "installer\arke.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           # Release notes
