@@ -29,3 +29,26 @@ pub(crate) fn get_resumed_via(
 ) -> Result<(), HttpError> {
     arke_platform::linux::http::get_resumed_via(&user_agent(), url, file, progress, proxy)
 }
+
+/// GETs `url` and returns the body as bytes (not yet wired on Linux).
+pub(crate) fn get_bytes(
+    _url: &str,
+    _headers: &[&str],
+    _max_bytes: usize,
+) -> Result<Vec<u8>, HttpError> {
+    Err(HttpError::System(
+        "binary HTTP download is not implemented on Linux yet".to_owned(),
+    ))
+}
+
+/// Sends an HTTPS request with an optional body (not yet wired on Linux).
+pub(crate) fn request_text(
+    _method: &str,
+    _url: &str,
+    _headers: &[&str],
+    _body: Option<&[u8]>,
+) -> Result<(u32, String), HttpError> {
+    Err(HttpError::System(
+        "custom HTTP methods are not implemented on Linux yet".to_owned(),
+    ))
+}

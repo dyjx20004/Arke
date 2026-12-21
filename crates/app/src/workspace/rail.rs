@@ -785,6 +785,7 @@ impl Sidebar {
                 ))
             })
             .child(div().flex_1().min_h(theme::s_8()))
+            .child(crate::custom::account_panel::rail_account_entry(cx))
             .child(self.rail_settings(settings_open, cx))
     }
 

@@ -74,6 +74,13 @@ impl Render for Workspace {
         Self::welcome_on_startup(window, cx);
         self.save_session_if_changed(window, cx);
         self.refresh_compare(cx);
+        if crate::custom::account::AccountStore::try_global(cx)
+            .is_some_and(|s| s.read(cx).panel_open)
+            && self.account_panel.is_none()
+        {
+            self.account_panel =
+                Some(cx.new(|cx| crate::custom::account_panel::AccountPanel::new(window, cx)));
+        }
         let horizontal = Self::horizontal_tabs(cx);
         // The tabs on top and every section hidden: the sidebar has nothing to show, and its
         // column goes (the layout editor brings it back while open, the hidden ones faded).
@@ -308,6 +315,10 @@ impl Render for Workspace {
             .children(self.dialogs.net())
             .children(self.dialogs.archive_password())
             .children(self.saved.panel())
+            .children(crate::custom::account_panel::render_overlay(
+                self.account_panel.as_ref(),
+                cx,
+            ))
             .children(self.palette.open.as_ref().map(|(palette, _)| {
                 // Ctrl+T: clicking the backdrop closes it.
                 let veil = div()

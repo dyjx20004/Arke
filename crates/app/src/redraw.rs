@@ -51,6 +51,8 @@ impl Stores {
     pub(crate) const ADMIN_PROGRAMS: Self = Self(1 << 13);
     /// Folder sizes shown that went out of date (`SizesOutdated`, #1349).
     pub(crate) const SIZES: Self = Self(1 << 14);
+    /// Custom account center and GitHub Gist sync state (`AccountStore`).
+    pub(crate) const ACCOUNT: Self = Self(1 << 15);
 
     const fn has(self, part: Self) -> bool {
         self.0 & part.0 == part.0
@@ -129,6 +131,11 @@ pub(crate) fn follow<V: 'static>(stores: Stores, cx: &mut Context<V>) -> Vec<Sub
     #[cfg(windows)]
     if stores.has(Stores::ADMIN_PROGRAMS) {
         watch.push(crate::platform::takeover::observe_admin_programs(cx));
+    }
+    if stores.has(Stores::ACCOUNT)
+        && let Some(account) = crate::custom::account::AccountStore::try_global(cx)
+    {
+        watch.push(cx.observe(&account, |_, _, cx| cx.notify()));
     }
     watch
 }

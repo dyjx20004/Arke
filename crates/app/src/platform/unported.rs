@@ -304,4 +304,23 @@ pub(crate) mod http {
     ) -> Result<(), HttpError> {
         Err(unsupported())
     }
+
+    /// GETs `url` as bytes: fails, see the module.
+    pub(crate) fn get_bytes(
+        _url: &str,
+        _headers: &[&str],
+        _max_bytes: usize,
+    ) -> Result<Vec<u8>, HttpError> {
+        Err(unsupported())
+    }
+
+    /// Sends an HTTPS request with an optional body: fails, see the module.
+    pub(crate) fn request_text(
+        _method: &str,
+        _url: &str,
+        _headers: &[&str],
+        _body: Option<&[u8]>,
+    ) -> Result<(u32, String), HttpError> {
+        Err(unsupported())
+    }
 }

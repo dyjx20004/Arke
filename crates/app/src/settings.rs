@@ -186,8 +186,8 @@ mod lenient {
 /// 0.10 fails to parse a settings file whose `material` it doesn't know and then uses every
 /// default. So the file never holds `acrylic` there: it is written as `"material": "mica"` plus
 /// `"backdrop": "acrylic"`, which 0.10 ignores.
-const BACKDROP_KEY: &str = "backdrop";
-const BACKDROP_ACRYLIC: &str = "acrylic";
+pub(crate) const BACKDROP_KEY: &str = "backdrop";
+pub(crate) const BACKDROP_ACRYLIC: &str = "acrylic";
 
 /// Keys that are not fields but are read or written by code of their own, so they are never kept
 /// in [`Settings::other`] and written back: `backdrop` is written by [`downgrade_material`] only
@@ -205,7 +205,7 @@ const HANDLED_KEYS: [&str; 6] = [
 ];
 
 /// Rewrites a serialized settings object so 0.10 can read it (see [`BACKDROP_KEY`]).
-fn downgrade_material(value: &mut serde_json::Value) {
+pub(crate) fn downgrade_material(value: &mut serde_json::Value) {
     let Some(object) = value.as_object_mut() else {
         return;
     };
@@ -2161,6 +2161,7 @@ impl SettingsStore {
         if merged {
             self.schedule_save(cx);
         }
+        crate::custom::account::AccountStore::note_settings_loaded(cx);
     }
 
     /// Pretends the settings file was read (tests use memory-only settings).
@@ -2205,6 +2206,19 @@ impl SettingsStore {
         });
         // A newer change replaces the pending write.
         self.save_task = Some(task);
+        crate::custom::account::AccountStore::note_settings_changed(cx);
+    }
+
+    /// Applies settings pulled from cloud sync and schedules a local save without re-uploading.
+    pub(crate) fn apply_synced(&mut self, value: Settings, cx: &mut Context<Self>) {
+        if self.settings == value {
+            return;
+        }
+        self.settings = value;
+        cx.notify();
+        if self.loaded {
+            self.schedule_save(cx);
+        }
     }
 
     /// Quitting (the notification area's Quit, the last window closing) within the write delay of

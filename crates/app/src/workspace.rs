@@ -505,6 +505,8 @@ pub(crate) struct Workspace {
     look_seen: u32,
     /// How this window's start is timed; handed to the pane its first frame shows.
     start_clock: StartClock,
+    /// Custom account center overlay panel, created lazily when first opened.
+    account_panel: Option<Entity<crate::custom::account_panel::AccountPanel>>,
 }
 
 impl Workspace {
@@ -664,7 +666,8 @@ impl Workspace {
                 | Stores::WORKSPACES
                 | Stores::PREFS
                 | Stores::UPDATE
-                | Stores::ADMIN_PROGRAMS,
+                | Stores::ADMIN_PROGRAMS
+                | Stores::ACCOUNT,
             cx,
         );
         // Remember window position and size once moving or resizing settles.
@@ -724,6 +727,7 @@ impl Workspace {
             session: session_save::SessionSave::new(bounds, cx),
             look_seen: theme::look(),
             start_clock: StartClock::for_window(started_at),
+            account_panel: None,
         };
         let pane = this.make_pane(start_path, bench, started_at, window, cx);
         this.tabs.push(Tab::new(pane));

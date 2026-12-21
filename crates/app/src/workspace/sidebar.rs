@@ -557,7 +557,11 @@ impl Sidebar {
             props: SidebarProps::default(),
             view_watch: None,
             _stores_watch: crate::redraw::follow(
-                Stores::SETTINGS | Stores::SHELF | Stores::WORKSPACES | Stores::UPDATE,
+                Stores::SETTINGS
+                    | Stores::SHELF
+                    | Stores::WORKSPACES
+                    | Stores::UPDATE
+                    | Stores::ACCOUNT,
                 cx,
             ),
             tree: Tree::default(),
@@ -1133,6 +1137,7 @@ impl Sidebar {
             .flex_none()
             .flex()
             .flex_col()
+            .child(crate::custom::account_panel::sidebar_account_entry(cx))
             .child(self.render_settings_button(cx))
             .into_any_element()
     }

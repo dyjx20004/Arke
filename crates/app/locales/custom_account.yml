@@ -1,0 +1,483 @@
+_version: 2
+# Custom fork: account center and GitHub private Gist settings sync.
+
+account.title:
+  en: Account
+  zh-TW: 個人中心
+  zh-CN: 个人中心
+  de: Konto
+  es: Cuenta
+  pt-BR: Conta
+  ja: アカウント
+  ru: Аккаунт
+  fr: Compte
+  ko: 계정
+  th: บัญชี
+  vi: Tài khoản
+  it: Account
+  pl: Konto
+  uk: Обліковий запис
+account.not_signed_in:
+  en: Not signed in
+  zh-TW: 未登入
+  zh-CN: 未登录
+  de: Nicht angemeldet
+  es: Sin sesión
+  pt-BR: Não conectado
+  ja: 未ログイン
+  ru: Не выполнен вход
+  fr: Non connecté
+  ko: 로그인되지 않음
+  th: ยังไม่ได้ลงชื่อเข้าใช้
+  vi: Chưa đăng nhập
+  it: Non connesso
+  pl: Nie zalogowano
+  uk: Не виконано вхід
+account.sync_hint:
+  en: Sync Settings pages via a private GitHub Gist. Create a token with only the gist scope.
+  zh-TW: 透過 GitHub 私人 Gist 同步設定頁面偏好。請建立僅勾選 gist 權限的 Token。
+  zh-CN: 通过 GitHub 私有 Gist 同步设置页偏好。请创建仅勾选 gist 权限的 Token。
+  de: Synchronisiere Einstellungen über ein privates GitHub-Gist (Token mit gist-Berechtigung).
+  es: Sincroniza Ajustes mediante un Gist privado de GitHub (token solo con permiso gist).
+  pt-BR: Sincronize as Configurações via Gist privado do GitHub (token apenas com permissão gist).
+  ja: GitHub の非公開 Gist で設定を同期します（gist 権限のみのトークンを使用）。
+  ru: Синхронизация настроек через приватный GitHub Gist (токен только с правом gist).
+  fr: Synchronisez les paramètres via un Gist GitHub privé (jeton avec la portée gist).
+  ko: 비공개 GitHub Gist로 설정을 동기화합니다 (gist 권한만 있는 토큰 사용).
+  th: ซิงค์การตั้งค่าผ่าน GitHub Gist ส่วนตัว (ใช้โทเค็นที่มีสิทธิ์ gist เท่านั้น)
+  vi: Đồng bộ Cài đặt qua GitHub Gist riêng tư (token chỉ cần quyền gist).
+  it: Sincronizza le Impostazioni tramite un Gist GitHub privato (token con solo ambito gist).
+  pl: Synchronizuj ustawienia przez prywatny GitHub Gist (token tylko z zakresem gist).
+  uk: Синхронізація налаштувань через приватний GitHub Gist (токен лише з правом gist).
+account.token_label:
+  en: GitHub Personal Access Token
+  zh-TW: GitHub 個人存取權杖
+  zh-CN: GitHub 个人访问令牌
+  de: GitHub Personal Access Token
+  es: Token de acceso personal de GitHub
+  pt-BR: Token de acesso pessoal do GitHub
+  ja: GitHub パーソナルアクセストークン
+  ru: Личный токен доступа GitHub
+  fr: Jeton d'accès personnel GitHub
+  ko: GitHub 개인 액세스 토큰
+  th: GitHub Personal Access Token
+  vi: Mã truy cập cá nhân GitHub
+  it: Token di accesso personale GitHub
+  pl: Osobisty token dostępu GitHub
+  uk: Особистий токен доступу GitHub
+account.token_placeholder:
+  en: ghp_... or github_pat_...
+  zh-TW: ghp_... 或 github_pat_...
+  zh-CN: ghp_... 或 github_pat_...
+  de: ghp_... oder github_pat_...
+  es: ghp_... o github_pat_...
+  pt-BR: ghp_... ou github_pat_...
+  ja: ghp_... または github_pat_...
+  ru: ghp_... или github_pat_...
+  fr: ghp_... ou github_pat_...
+  ko: ghp_... 또는 github_pat_...
+  th: ghp_... หรือ github_pat_...
+  vi: ghp_... hoặc github_pat_...
+  it: ghp_... o github_pat_...
+  pl: ghp_... lub github_pat_...
+  uk: ghp_... або github_pat_...
+account.connect:
+  en: Connect and sync
+  zh-TW: 連線並同步
+  zh-CN: 连接并同步
+  de: Verbinden & synchronisieren
+  es: Conectar y sincronizar
+  pt-BR: Conectar e sincronizar
+  ja: 接続して同期
+  ru: Подключить и синхронизировать
+  fr: Connecter et synchroniser
+  ko: 연결 및 동기화
+  th: เชื่อมต่อและซิงค์
+  vi: Kết nối và đồng bộ
+  it: Connetti e sincronizza
+  pl: Połącz i synchronizuj
+  uk: Підключити та синхронізувати
+account.token_storage_note:
+  en: Stored in Windows Credential Manager, never in settings files or Gists.
+  zh-TW: Token 僅儲存於 Windows 認證管理員，絕不會寫入設定檔或上傳至 Gist。
+  zh-CN: Token 仅保存在 Windows 凭据管理器中，绝不会写入配置文件或上传到 Gist。
+  de: Wird nur im Windows-Anmeldeinformationsspeicher abgelegt.
+  es: Se guarda solo en el Administrador de credenciales de Windows.
+  pt-BR: Armazenado apenas no Gerenciador de Credenciais do Windows.
+  ja: トークンは Windows 資格情報マネージャーにのみ保存されます。
+  ru: Хранится только в Диспетчере учётных данных Windows.
+  fr: Stocké uniquement dans le Gestionnaire d'identification Windows.
+  ko: 토큰은 Windows 자격 증명 관리자에만 저장됩니다.
+  th: เก็บไว้ในตัวจัดการข้อมูลประจำตัวของ Windows เท่านั้น
+  vi: Chỉ lưu trong Trình quản lý thông tin xác thực Windows.
+  it: Salvato solo in Gestione credenziali di Windows.
+  pl: Zapisywany tylko w Menedżerze poświadczeń systemu Windows.
+  uk: Зберігається лише у Диспетчері облікових даних Windows.
+account.nickname_label:
+  en: Display name
+  zh-TW: 顯示暱稱
+  zh-CN: 显示昵称
+  de: Anzeigename
+  es: Nombre para mostrar
+  pt-BR: Nome de exibição
+  ja: 表示名
+  ru: Отображаемое имя
+  fr: Nom affiché
+  ko: 표시 이름
+  th: ชื่อที่แสดง
+  vi: Tên hiển thị
+  it: Nome visualizzato
+  pl: Nazwa wyświetlana
+  uk: Відображуване ім'я
+account.nickname_placeholder:
+  en: Optional local nickname
+  zh-TW: 選填自訂暱稱
+  zh-CN: 可选自定义昵称
+  de: Optionaler Spitzname
+  es: Apodo opcional
+  pt-BR: Apelido opcional
+  ja: 任意のニックネーム
+  ru: Необязательный псевдоним
+  fr: Surnom facultatif
+  ko: 선택 사항 닉네임
+  th: ชื่อเล่น (ไม่บังคับ)
+  vi: Biệt danh tùy chọn
+  it: Soprannome facoltativo
+  pl: Opcjonalny pseudonim
+  uk: Необов'язковий псевдонім
+account.save:
+  en: Save
+  zh-TW: 儲存
+  zh-CN: 保存
+  de: Speichern
+  es: Guardar
+  pt-BR: Salvar
+  ja: 保存
+  ru: Сохранить
+  fr: Enregistrer
+  ko: 저장
+  th: บันทึก
+  vi: Lưu
+  it: Salva
+  pl: Zapisz
+  uk: Зберегти
+account.auto_sync:
+  en: Auto sync on startup and changes
+  zh-TW: 啟動時與變更後自動同步
+  zh-CN: 启动时与改动后自动同步
+  de: Beim Start und bei Änderungen synchronisieren
+  es: Sincronizar automáticamente al iniciar y al cambiar
+  pt-BR: Sincronizar automaticamente ao iniciar e alterar
+  ja: 起動時と変更時に自動同期
+  ru: Автосинхронизация при запуске и изменениях
+  fr: Synchroniser au démarrage et aux changements
+  ko: 시작 시 및 변경 시 자동 동기화
+  th: ซิงค์อัตโนมัติเมื่อเริ่มต้นและมีการเปลี่ยนแปลง
+  vi: Tự động đồng bộ khi khởi động và thay đổi
+  it: Sincronizza automaticamente all'avvio e alle modifiche
+  pl: Synchronizuj przy uruchomieniu i zmianach
+  uk: Автосинхронізація під час запуску та змін
+account.status_synced:
+  en: Synced
+  zh-TW: 已同步
+  zh-CN: 已同步
+  de: Synchronisiert
+  es: Sincronizado
+  pt-BR: Sincronizado
+  ja: 同期済み
+  ru: Синхронизировано
+  fr: Synchronisé
+  ko: 동기화됨
+  th: ซิงค์แล้ว
+  vi: Đã đồng bộ
+  it: Sincronizzato
+  pl: Zsynchronizowano
+  uk: Синхронізовано
+account.status_syncing:
+  en: Syncing...
+  zh-TW: 同步中...
+  zh-CN: 同步中...
+  de: Wird synchronisiert...
+  es: Sincronizando...
+  pt-BR: Sincronizando...
+  ja: 同期中...
+  ru: Синхронизация...
+  fr: Synchronisation...
+  ko: 동기화 중...
+  th: กำลังซิงค์...
+  vi: Đang đồng bộ...
+  it: Sincronizzazione...
+  pl: Synchronizowanie...
+  uk: Синхронізація...
+account.status_conflict:
+  en: Conflict detected
+  zh-TW: 偵測到衝突
+  zh-CN: 检测到冲突
+  de: Konflikt erkannt
+  es: Conflicto detectado
+  pt-BR: Conflito detectado
+  ja: 競合が検出されました
+  ru: Обнаружен конфликт
+  fr: Conflit détecté
+  ko: 충돌 감지됨
+  th: พบข้อขัดแย้ง
+  vi: Phát hiện xung đột
+  it: Conflito rilevato
+  pl: Wykryto konflikt
+  uk: Виявлено конфлікт
+account.status_error:
+  en: Sync failed
+  zh-TW: 同步失敗
+  zh-CN: 同步失败
+  de: Synchronisation fehlgeschlagen
+  es: Error de sincronización
+  pt-BR: Falha na sincronização
+  ja: 同期に失敗しました
+  ru: Ошибка синхронизации
+  fr: Échec de la synchronisation
+  ko: 동기화 실패
+  th: ซิงค์ล้มเหลว
+  vi: Đồng bộ thất bại
+  it: Sincronizzazione non riuscita
+  pl: Synchronizacja nie powiodła się
+  uk: Помилка синхронізації
+account.conflict_desc:
+  en: "Both this PC and the cloud changed since the last sync (cloud from %{device})."
+  zh-TW: "上次同步後本機與雲端皆有變更（雲端來源：%{device}）。"
+  zh-CN: "上次同步后本地与云端都有改动（云端来源：%{device}）。"
+  de: "Lokal und Cloud wurden seit der letzten Synchronisierung geändert (Cloud: %{device})."
+  es: "Tanto este equipo como la nube cambiaron (nube: %{device})."
+  pt-BR: "Este PC e a nuvem mudaram desde a última sincronização (nuvem: %{device})."
+  ja: "前回の同期以降、ローカルとクラウドの両方で変更がありました（クラウド: %{device}）。"
+  ru: "Изменения есть и локально, и в облаке (облако: %{device})."
+  fr: "Ce PC et le cloud ont tous deux changé (cloud : %{device})."
+  ko: "마지막 동기화 이후 로컬과 클라우드 모두 변경되었습니다 (클라우드: %{device})."
+  th: "ทั้งเครื่องนี้และคลาวด์มีการเปลี่ยนแปลง (คลาวด์: %{device})"
+  vi: "Cả máy này và đám mây đều đã thay đổi (đám mây: %{device})."
+  it: "Sia questo PC che il cloud sono cambiati (cloud: %{device})."
+  pl: "Zarówno ten komputer, jak i chmura zostały zmienione (chmura: %{device})."
+  uk: "І цей ПК, і хмара змінилися (хмара: %{device})."
+account.use_remote:
+  en: Use cloud
+  zh-TW: 使用雲端
+  zh-CN: 使用云端
+  de: Cloud verwenden
+  es: Usar nube
+  pt-BR: Usar nuvem
+  ja: クラウドを使用
+  ru: Взять из облака
+  fr: Utiliser le cloud
+  ko: 클라우드 사용
+  th: ใช้คลาวด์
+  vi: Dùng đám mây
+  it: Usa cloud
+  pl: Użyj chmury
+  uk: Використати хмару
+account.use_local:
+  en: Use local
+  zh-TW: 使用本機
+  zh-CN: 使用本地
+  de: Lokal verwenden
+  es: Usar local
+  pt-BR: Usar local
+  ja: ローカルを使用
+  ru: Оставить локальные
+  fr: Utiliser local
+  ko: 로컬 사용
+  th: ใช้ในเครื่อง
+  vi: Dùng cục bộ
+  it: Usa locale
+  pl: Użyj lokalnych
+  uk: Використати локальні
+account.sync_now:
+  en: Sync now
+  zh-TW: 立即同步
+  zh-CN: 立即同步
+  de: Jetzt synchronisieren
+  es: Sincronizar ahora
+  pt-BR: Sincronizar agora
+  ja: 今すぐ同期
+  ru: Синхронизировать
+  fr: Synchroniser
+  ko: 지금 동기화
+  th: ซิงค์ทันที
+  vi: Đồng bộ ngay
+  it: Sincronizza ora
+  pl: Synchronizuj
+  uk: Синхронізувати
+account.pull_cloud:
+  en: Pull
+  zh-TW: 拉取
+  zh-CN: 拉取
+  de: Laden
+  es: Descargar
+  pt-BR: Baixar
+  ja: 取得
+  ru: Загрузить
+  fr: Récupérer
+  ko: 가져오기
+  th: ดึงข้อมูล
+  vi: Tải về
+  it: Scarica
+  pl: Pobierz
+  uk: Завантажити
+account.push_local:
+  en: Push
+  zh-TW: 上傳
+  zh-CN: 上传
+  de: Hochladen
+  es: Subir
+  pt-BR: Enviar
+  ja: 送信
+  ru: Отправить
+  fr: Envoyer
+  ko: 올리기
+  th: ส่งข้อมูล
+  vi: Đẩy lên
+  it: Carica
+  pl: Wyślij
+  uk: Надіслати
+account.disconnect:
+  en: Sign out
+  zh-TW: 解除綁定
+  zh-CN: 退出并清除 Token
+  de: Abmelden
+  es: Cerrar sesión
+  pt-BR: Sair
+  ja: サインアウト
+  ru: Выйти
+  fr: Déconnexion
+  ko: 로그아웃
+  th: ออกจากระบบ
+  vi: Đăng xuất
+  it: Disconnetti
+  pl: Wyloguj
+  uk: Вийти
+account.scope_note:
+  en: Only Settings-page preferences sync. Favorites, paths, tabs, and window bounds stay local.
+  zh-TW: 僅同步設定頁面偏好；收藏夾、本機路徑、分頁與視窗位置保留於本機。
+  zh-CN: 仅同步设置页偏好；收藏夹、本机路径、标签页与窗口位置保留在本地。
+  de: Nur Einstellungen werden synchronisiert. Favoriten, Pfade und Fenster bleiben lokal.
+  es: Solo se sincronizan las preferencias de Ajustes.
+  pt-BR: Apenas as preferências de Configurações são sincronizadas.
+  ja: 設定ページの項目のみ同期します。お気に入りやパスはローカルに保持されます。
+  ru: Синхронизируются только параметры страницы настроек.
+  fr: Seules les préférences des paramètres sont synchronisées.
+  ko: 설정 페이지 환경설정만 동기화됩니다.
+  th: ซิงค์เฉพาะการตั้งค่าเท่านั้น รายการโปรดและพาธจะอยู่ในเครื่อง
+  vi: Chỉ đồng bộ tùy chọn trang Cài đặt.
+  it: Solo le preferenze delle Impostazioni vengono sincronizzate.
+  pl: Synchronizowane są tylko preferencje Ustawień.
+  uk: Синхронізуються лише параметри сторінки налаштувань.
+account.last_synced_never:
+  en: Not synced yet
+  zh-TW: 尚未同步
+  zh-CN: 尚未同步
+  de: Noch nicht synchronisiert
+  es: Aún sin sincronizar
+  pt-BR: Ainda não sincronizado
+  ja: 未同期
+  ru: Ещё не синхронизировано
+  fr: Pas encore synchronisé
+  ko: 아직 동기화되지 않음
+  th: ยังไม่ได้ซิงค์
+  vi: Chưa đồng bộ
+  it: Non ancora sincronizzato
+  pl: Jeszcze nie zsynchronizowano
+  uk: Ще не синхронізовано
+account.last_synced_at:
+  en: Last synced %{time}
+  zh-TW: 上次同步：%{time}
+  zh-CN: 上次同步：%{time}
+  de: Zuletzt synchronisiert %{time}
+  es: Última sincronización %{time}
+  pt-BR: Última sincronização %{time}
+  ja: 最終同期 %{time}
+  ru: Последняя синхронизация %{time}
+  fr: Dernière synchronisation %{time}
+  ko: 마지막 동기화 %{time}
+  th: ซิงค์ล่าสุด %{time}
+  vi: Đồng bộ gần nhất %{time}
+  it: Ultima sincronizzazione %{time}
+  pl: Ostatnia synchronizacja %{time}
+  uk: Остання синхронізація %{time}
+account.err_unauthorized:
+  en: Token is invalid or expired (401).
+  zh-TW: Token 無效或已過期（401）。
+  zh-CN: Token 无效或已过期（401）。
+  de: Token ungültig oder abgelaufen (401).
+  es: Token inválido o caducado (401).
+  pt-BR: Token inválido ou expirado (401).
+  ja: トークンが無効または期限切れです (401)。
+  ru: Токен недействителен или истёк (401).
+  fr: Jeton invalide ou expiré (401).
+  ko: 토큰이 유효하지 않거나 만료되었습니다 (401).
+  th: โทเค็นไม่ถูกต้องหรือหมดอายุ (401)
+  vi: Token không hợp lệ hoặc đã hết hạn (401).
+  it: Token non valido o scaduto (401).
+  pl: Token jest nieprawidłowy lub wygasł (401).
+  uk: Токен недійсний або прострочений (401).
+account.err_forbidden:
+  en: Token lacks gist permission or hit rate limit (403).
+  zh-TW: Token 缺少 gist 權限或觸發限流（403）。
+  zh-CN: Token 缺少 gist 权限或触发限流（403）。
+  de: Keine gist-Berechtigung oder Limit erreicht (403).
+  es: Sin permiso gist o límite alcanzado (403).
+  pt-BR: Sem permissão gist ou limite atingido (403).
+  ja: gist 権限がないかレート制限に達しました (403)。
+  ru: Нет права gist или превышен лимит (403).
+  fr: Permission gist manquante ou limite atteinte (403).
+  ko: gist 권한이 없거나 제한에 도달했습니다 (403).
+  th: ไม่มีสิทธิ์ gist หรือถึงขีดจำกัด (403)
+  vi: Thiếu quyền gist hoặc vượt giới hạn (403).
+  it: Permesso gist mancante o limite raggiunto (403).
+  pl: Brak uprawnienia gist lub przekroczono limit (403).
+  uk: Немає права gist або перевищено ліміт (403).
+account.err_not_found:
+  en: Cloud Gist was not found (404).
+  zh-TW: 找不到雲端 Gist（404）。
+  zh-CN: 未找到云端 Gist（404）。
+  de: Cloud-Gist nicht gefunden (404).
+  es: No se encontró el Gist en la nube (404).
+  pt-BR: Gist na nuvem não encontrado (404).
+  ja: クラウドの Gist が見つかりません (404)。
+  ru: Облачный Gist не найден (404).
+  fr: Gist introuvable (404).
+  ko: 클라우드 Gist를 찾을 수 없습니다 (404).
+  th: ไม่พบ Gist บนคลาวด์ (404)
+  vi: Không tìm thấy Gist trên đám mây (404).
+  it: Gist nel cloud non trovato (404).
+  pl: Nie znaleziono Gistu w chmurze (404).
+  uk: Хмарний Gist не знайдено (404).
+account.err_network:
+  en: "Network error: %{detail}"
+  zh-TW: "網路錯誤：%{detail}"
+  zh-CN: "网络错误：%{detail}"
+  de: "Netzwerkfehler: %{detail}"
+  es: "Error de red: %{detail}"
+  pt-BR: "Erro de rede: %{detail}"
+  ja: "ネットワークエラー: %{detail}"
+  ru: "Ошибка сети: %{detail}"
+  fr: "Erreur réseau : %{detail}"
+  ko: "네트워크 오류: %{detail}"
+  th: "ข้อผิดพลาดเครือข่าย: %{detail}"
+  vi: "Lỗi mạng: %{detail}"
+  it: "Errore di rete: %{detail}"
+  pl: "Błąd sieci: %{detail}"
+  uk: "Помилка мережі: %{detail}"
+account.err_response:
+  en: "Unexpected response: %{detail}"
+  zh-TW: "回應格式異常：%{detail}"
+  zh-CN: "响应格式异常：%{detail}"
+  de: "Unerwartete Antwort: %{detail}"
+  es: "Respuesta inesperada: %{detail}"
+  pt-BR: "Resposta inesperada: %{detail}"
+  ja: "予期しない応答: %{detail}"
+  ru: "Неожиданный ответ: %{detail}"
+  fr: "Réponse inattendue : %{detail}"
+  ko: "예기치 않은 응답: %{detail}"
+  th: "การตอบสนองไม่คาดคิด: %{detail}"
+  vi: "Phản hồi không mong đợi: %{detail}"
+  it: "Risposta imprevista: %{detail}"
+  pl: "Nieoczekiwana odpowiedź: %{detail}"
+  uk: "Неочікувана відповідь: %{detail}"

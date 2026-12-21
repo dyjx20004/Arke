@@ -569,6 +569,10 @@ fn app_main(mut args: Args) {
         );
         // Keys, with the shortcuts changed in Settings
         commands::init(&store, cx);
+        // Custom fork: account center and GitHub private Gist settings sync.
+        if bench.is_none() {
+            custom::account::AccountStore::init(cx);
+        }
         // Per-folder views, next to the settings file; benchmarks keep them in memory only
         folder_views::FolderViewStore::init(
             if bench.is_some() {

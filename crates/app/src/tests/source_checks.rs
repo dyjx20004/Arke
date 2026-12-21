@@ -1765,6 +1765,10 @@ const NOT_DRAWN: &[(&str, &str)] = &[
         "the order the windows opened in, for saving their taskbar order; never drawn",
     ),
     (
+        "custom/account.rs GlobalAccount",
+        "holds the AccountStore entity, which views follow via Stores::ACCOUNT",
+    ),
+    (
         "settings.rs GlobalSettings",
         "holds the SettingsStore entity, which views follow",
     ),

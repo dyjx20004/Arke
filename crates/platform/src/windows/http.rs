@@ -67,8 +67,10 @@ fn get_via(
     }
     fetch(
         agent,
+        "GET",
         url,
         headers,
+        None,
         &mut Plain {
             out,
             progress,
@@ -143,8 +145,10 @@ pub fn get_resumed_via(
     let headers: &[&str] = if have > 0 { &[&range] } else { &[] };
     fetch(
         agent,
+        "GET",
         url,
         headers,
+        None,
         &mut Resumed {
             file,
             progress,
@@ -156,12 +160,15 @@ pub fn get_resumed_via(
     )
 }
 
-/// GETs `url` into `body`, through the HTTP proxy `proxy` (`host:port`) when given, else the way
-/// Windows is set up to connect (its proxy settings included). `agent` is the User-Agent.
+/// Sends an HTTPS `method` request to `url` into `body`, through the HTTP proxy `proxy`
+/// (`host:port`) when given, else the way Windows is set up to connect (its proxy settings
+/// included). `agent` is the User-Agent.
 fn fetch(
     agent: &str,
+    method: &str,
     url: &str,
     headers: &[&str],
+    request_body: Option<&[u8]>,
     body: &mut dyn Body,
     proxy: Option<&str>,
 ) -> Result<(), HttpError> {
@@ -175,11 +182,14 @@ fn fetch(
     }
     // Resolve 10 s, connect 15 s, send and receive 30 s each.
     let session = Session::open(agent, proxy, 15_000)?;
-    let exchange = session.exchange(&parts, "GET")?;
+    let exchange = session.exchange(&parts, method)?;
     for header in headers {
         exchange.add_header(header)?;
     }
-    exchange.send_empty()?;
+    match request_body {
+        Some(bytes) => exchange.send_bytes(bytes)?,
+        None => exchange.send_empty()?,
+    }
     exchange.receive()?;
     let status = exchange.status()?;
     body.start(status, exchange.content_length())?;
@@ -192,6 +202,73 @@ fn fetch(
         body.write(&buf[..read])?;
     }
     Ok(())
+}
+
+/// GETs `url` and returns the body as bytes, refusing bodies larger than `max_bytes`.
+pub fn get_bytes(
+    agent: &str,
+    url: &str,
+    headers: &[&str],
+    max_bytes: usize,
+) -> Result<Vec<u8>, HttpError> {
+    struct Limited {
+        data: Vec<u8>,
+        max: usize,
+    }
+    impl Body for Limited {
+        fn start(&mut self, status: u32, length: Option<u64>) -> Result<(), HttpError> {
+            if status != 200 {
+                return Err(HttpError::Status(status));
+            }
+            if length.is_some_and(|len| len > self.max as u64) {
+                return Err(HttpError::Stopped);
+            }
+            Ok(())
+        }
+        fn write(&mut self, chunk: &[u8]) -> Result<(), HttpError> {
+            if self.data.len().saturating_add(chunk.len()) > self.max {
+                return Err(HttpError::Stopped);
+            }
+            self.data.extend_from_slice(chunk);
+            Ok(())
+        }
+    }
+    let mut out = Limited {
+        data: Vec::new(),
+        max: max_bytes,
+    };
+    fetch(agent, "GET", url, headers, None, &mut out, None)?;
+    Ok(out.data)
+}
+
+/// Sends an HTTPS `method` request with an optional body and returns `(status, body_text)`.
+pub fn request_text(
+    agent: &str,
+    method: &str,
+    url: &str,
+    headers: &[&str],
+    request_body: Option<&[u8]>,
+) -> Result<(u32, String), HttpError> {
+    struct Raw {
+        status: u32,
+        data: Vec<u8>,
+    }
+    impl Body for Raw {
+        fn start(&mut self, status: u32, _length: Option<u64>) -> Result<(), HttpError> {
+            self.status = status;
+            Ok(())
+        }
+        fn write(&mut self, chunk: &[u8]) -> Result<(), HttpError> {
+            self.data.extend_from_slice(chunk);
+            Ok(())
+        }
+    }
+    let mut raw = Raw {
+        status: 0,
+        data: Vec::new(),
+    };
+    fetch(agent, method, url, headers, request_body, &mut raw, None)?;
+    Ok((raw.status, String::from_utf8(raw.data)?))
 }
 
 /// GETs `url` and returns the body as text; `agent` is the User-Agent.

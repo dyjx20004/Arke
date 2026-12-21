@@ -11,7 +11,9 @@ pub(super) fn user_agent() -> String {
 
 // Where Arke isn't ported: every request fails.
 #[cfg(not(windows))]
-pub(crate) use super::port::http::{get_resumed_via, get_text, get_text_via};
+pub(crate) use super::port::http::{
+    get_bytes, get_resumed_via, get_text, get_text_via, request_text,
+};
 
 /// GETs `url` and returns the body as text.
 #[cfg(windows)]
@@ -40,4 +42,25 @@ pub(crate) fn get_resumed_via(
     proxy: Option<&str>,
 ) -> Result<(), HttpError> {
     super::windows::http::get_resumed_via(&user_agent(), url, file, progress, proxy)
+}
+
+/// GETs `url` and returns the body as bytes, refusing bodies larger than `max_bytes`.
+#[cfg(windows)]
+pub(crate) fn get_bytes(
+    url: &str,
+    headers: &[&str],
+    max_bytes: usize,
+) -> Result<Vec<u8>, HttpError> {
+    super::windows::http::get_bytes(&user_agent(), url, headers, max_bytes)
+}
+
+/// Sends an HTTPS `method` request with an optional body and returns `(status, body_text)`.
+#[cfg(windows)]
+pub(crate) fn request_text(
+    method: &str,
+    url: &str,
+    headers: &[&str],
+    body: Option<&[u8]>,
+) -> Result<(u32, String), HttpError> {
+    super::windows::http::request_text(&user_agent(), method, url, headers, body)
 }
