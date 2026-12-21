@@ -45,6 +45,35 @@ impl VcsStates {
         rose
     }
 
+    fn queue_or_take_fresh(
+        &mut self,
+        dir: &Path,
+        items: Vec<(Arc<str>, bool)>,
+    ) -> Option<Vec<(Arc<str>, bool)>> {
+        if self.dir.as_deref() != Some(dir) {
+            return None;
+        }
+        if self.inflight {
+            for (name, is_dir) in items {
+                if !self.asked.contains(&name)
+                    && !self.queued.iter().any(|(existing, _)| existing == &name)
+                {
+                    self.queued.push((name, is_dir));
+                }
+            }
+            return None;
+        }
+        let fresh: Vec<(Arc<str>, bool)> = items
+            .into_iter()
+            .filter(|(name, _)| self.asked.insert(Arc::clone(name)))
+            .collect();
+        if fresh.is_empty() {
+            return None;
+        }
+        self.inflight = true;
+        Some(fresh)
+    }
+
     fn cached(&self, dir: &Path) -> Option<VcsMap> {
         self.cache
             .iter()
@@ -215,21 +244,9 @@ impl Explorer {
         items: Vec<(Arc<str>, bool)>,
         _cx: &mut Context<Self>,
     ) {
-        if self.vcs.dir.as_deref() != Some(dir.as_path()) {
+        let Some(fresh) = self.vcs.queue_or_take_fresh(&dir, items) else {
             return;
-        }
-        let fresh: Vec<(Arc<str>, bool)> = items
-            .into_iter()
-            .filter(|(name, _)| self.vcs.asked.insert(Arc::clone(name)))
-            .collect();
-        if fresh.is_empty() {
-            return;
-        }
-        if self.vcs.inflight {
-            self.vcs.queued.extend(fresh);
-            return;
-        }
-        self.vcs.inflight = true;
+        };
         let checked: Vec<Arc<str>> = fresh.iter().map(|(name, _)| Arc::clone(name)).collect();
         let query: Vec<arke_custom_vcs::QueryItem> = fresh
             .into_iter()
@@ -250,5 +267,41 @@ impl Explorer {
                 found,
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queued_items_while_inflight_are_dispatched_next() {
+        let dir = PathBuf::from(r"D:\work");
+        let mut state = VcsStates {
+            dir: Some(dir.clone()),
+            ..VcsStates::default()
+        };
+        let first = state.queue_or_take_fresh(&dir, vec![(Arc::from("cqbaobei"), true)]);
+        assert_eq!(first.as_ref().map(Vec::len), Some(1));
+        assert!(state.inflight);
+
+        // Second batch arrives while first is in flight: must wait without marking `asked`.
+        let second = state.queue_or_take_fresh(
+            &dir,
+            vec![(Arc::from("ai-gzh"), true), (Arc::from("baobei"), true)],
+        );
+        assert!(second.is_none());
+        assert_eq!(state.queued.len(), 2);
+
+        // Duplicate while still in flight must not duplicate the queue entry.
+        let dup = state.queue_or_take_fresh(&dir, vec![(Arc::from("ai-gzh"), true)]);
+        assert!(dup.is_none());
+        assert_eq!(state.queued.len(), 2);
+
+        // First finishes; drained queue must dispatch all queued items without dropping them.
+        state.inflight = false;
+        let pending = std::mem::take(&mut state.queued);
+        let dispatched = state.queue_or_take_fresh(&dir, pending);
+        assert_eq!(dispatched.as_ref().map(Vec::len), Some(2));
     }
 }
