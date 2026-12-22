@@ -12,6 +12,23 @@ use gpui::{Context, Task};
 
 use crate::explorer::{AppEvent, Explorer, spawn_thread};
 
+/// Follow-up wait intervals after the first re-check so slow TortoiseSVN cache updates catch up.
+const FOLLOW_UP_DELAYS: &[Duration] = &[
+    Duration::from_millis(1200),
+    Duration::from_millis(2500),
+    Duration::from_millis(4000),
+];
+
+/// Builds progressive delay intervals for VCS re-checks (`None` starts immediately).
+fn recheck_schedule(initial: Option<Duration>) -> Vec<Duration> {
+    let mut delays = Vec::with_capacity(FOLLOW_UP_DELAYS.len() + usize::from(initial.is_some()));
+    if let Some(wait) = initial {
+        delays.push(wait);
+    }
+    delays.extend_from_slice(FOLLOW_UP_DELAYS);
+    delays
+}
+
 /// Maximum folders retained in the in-memory back/forward cache per tab.
 const CACHED_FOLDERS: usize = 32;
 
@@ -214,28 +231,39 @@ impl Explorer {
         }
     }
 
-    /// Marks the current directory stale so visible rows re-query TortoiseOverlays.
+    /// Marks the current directory stale so visible rows re-query TortoiseOverlays now or progressively.
     pub(crate) fn invalidate_vcs(&mut self, delay: Option<Duration>, cx: &mut Context<Self>) {
         if self.vcs.dir.is_none() {
             return;
         }
-        match delay {
-            None => {
-                self.vcs.recheck = None;
-                self.vcs.asked.clear();
-                cx.notify();
-            }
-            Some(wait) => {
-                self.vcs.recheck = Some(cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(wait).await;
-                    let _ = this.update(cx, |this, cx| {
-                        this.vcs.recheck = None;
+        let target_dir = self.vcs.dir.clone();
+        if delay.is_none() {
+            self.vcs.asked.clear();
+            cx.notify();
+        }
+        let waits = recheck_schedule(delay);
+        self.vcs.recheck = Some(cx.spawn(async move |this, cx| {
+            for wait in waits {
+                cx.background_executor().timer(wait).await;
+                let keep_going = this
+                    .update(cx, |this, cx| {
+                        if this.vcs.dir != target_dir {
+                            this.vcs.recheck = None;
+                            return false;
+                        }
                         this.vcs.asked.clear();
                         cx.notify();
-                    });
-                }));
+                        true
+                    })
+                    .unwrap_or(false);
+                if !keep_going {
+                    return;
+                }
             }
-        }
+            let _ = this.update(cx, |this, _| {
+                this.vcs.recheck = None;
+            });
+        }));
     }
 
     fn read_vcs_items(
@@ -303,5 +331,22 @@ mod tests {
         let pending = std::mem::take(&mut state.queued);
         let dispatched = state.queue_or_take_fresh(&dir, pending);
         assert_eq!(dispatched.as_ref().map(Vec::len), Some(2));
+    }
+
+    #[test]
+    fn recheck_schedule_includes_progressive_follow_ups() {
+        let with_initial = recheck_schedule(Some(Duration::from_millis(300)));
+        assert_eq!(
+            with_initial,
+            vec![
+                Duration::from_millis(300),
+                Duration::from_millis(1200),
+                Duration::from_millis(2500),
+                Duration::from_millis(4000),
+            ]
+        );
+        let immediate = recheck_schedule(None);
+        assert_eq!(immediate.len(), 3);
+        assert_eq!(immediate[0], Duration::from_millis(1200));
     }
 }
