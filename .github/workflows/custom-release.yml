@@ -11,6 +11,23 @@ on:
         description: "Release tag to build and publish (e.g. v0.14.1-custom.1)"
         required: true
         type: string
+      source_ref:
+        description: "Optional git ref/branch to build (defaults to tag)"
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (e.g. v0.14.2-custom.1)"
+        required: true
+        type: string
+      source_ref:
+        description: "Optional git ref/branch to build (defaults to tag)"
+        required: false
+        type: string
+    secrets:
+      MINISIGN_SECRET_KEY:
+        required: true
 
 permissions:
   contents: write
@@ -23,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || github.ref_name }}
+          ref: ${{ inputs.source_ref || inputs.tag || github.ref_name }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -117,6 +134,7 @@ jobs:
           $tag = "${{ steps.ver.outputs.tag }}"
           $version = "${{ steps.ver.outputs.version }}"
           $notes = "dist\arke-$version-notes.md"
+          $sha = (git rev-parse HEAD).Trim()
           $files = Get-ChildItem "dist\*" -File | ForEach-Object { $_.FullName }
-          gh release create $tag $files --title "Arke $version" --notes-file $notes --latest
+          gh release create $tag $files --target $sha --title "Arke $version" --notes-file $notes --latest
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -96,6 +96,16 @@
 
 > 提示：在 `arke.exe` 同级目录放置 `portable` 空文件或 `data/` 目录即可启用便携模式。
 
+### 4.4 云端自动同步上游正式版
+
+- **工作流**：`.github/workflows/sync-upstream.yml`（每天 UTC 02:00 / 北京时间 10:00 自动运行，也支持 `workflow_dispatch` 手动触发）。
+- **只跟进正式版**：仅筛选 `^v\d+\.\d+\.\d+$` 标签（忽略 `rc` / `nightly` 等预发布版）。
+- **安全合并与发版链路**：
+  1. 在临时分支 `auto-sync/<upstream-tag>` 上尝试 `git merge --no-edit <upstream-tag>`；若遇 Git 冲突，不碰 `custom/main`，自动开（去重）Issue 提醒。
+  2. 合并无冲突后，通过 `workflow_call` 复用 `custom-release.yml` 在 `windows-latest` 上编译、校验 `MINISIGN_SECRET_KEY` 签名并发布 `<upstream-tag>-custom.1`（`--latest`）。
+  3. 只有构建发布成功后才快进合入 `custom/main` 并清理临时分支；若构建失败则保持 `custom/main` 不变，保留临时分支并自动开（去重）Issue 提醒。
+- **注意**：上游合并成功后，你本机下次继续二开前先执行 `git pull origin custom/main`。
+
 ## 5. 常用检查命令（Windows PowerShell 5.1）
 
 PowerShell 5.1 不支持 `&&`，串联命令请使用 `;` 并检查 `$LASTEXITCODE`：

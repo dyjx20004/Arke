@@ -1,0 +1,156 @@
+# Daily check for new stable upstream releases (Koimsurai/Arke).
+# Cleanly merges into a staging branch, builds/signs/publishes via custom-release.yml,
+# and only fast-forwards custom/main after the release succeeds.
+# If merging or building fails, custom/main is untouched and a deduplicated Issue is opened.
+name: sync-upstream
+
+on:
+  schedule:
+    # Daily at 02:00 UTC (10:00 Beijing time).
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      has_update: ${{ steps.check.outputs.has_update }}
+      upstream_tag: ${{ steps.check.outputs.upstream_tag }}
+      release_tag: ${{ steps.check.outputs.release_tag }}
+      staging_branch: ${{ steps.check.outputs.staging_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: custom/main
+          fetch-depth: 0
+
+      - name: Check upstream stable release and test merge
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "has_update=false" >> "$GITHUB_OUTPUT"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/Koimsurai/Arke.git
+          git fetch upstream --tags
+
+          # Only stable semver tags (vX.Y.Z); exclude rc/nightly/custom/etc.
+          UPSTREAM_TAG="$(git ls-remote --tags --refs upstream 'refs/tags/v*' \
+            | awk '{print $2}' \
+            | sed 's#refs/tags/##' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V \
+            | tail -n 1 || true)"
+
+          if [ -z "$UPSTREAM_TAG" ]; then
+            echo "No upstream stable tag found."
+            exit 0
+          fi
+          echo "Latest upstream stable tag: $UPSTREAM_TAG"
+
+          if git merge-base --is-ancestor "$UPSTREAM_TAG" HEAD; then
+            echo "Already merged $UPSTREAM_TAG into custom/main."
+            exit 0
+          fi
+
+          # Avoid re-publishing if a custom release for this base version already exists.
+          EXISTING_CUSTOM="$(git tag -l "${UPSTREAM_TAG}-custom.*" | sort -V | tail -n 1 || true)"
+          if [ -n "$EXISTING_CUSTOM" ]; then
+            echo "Custom release $EXISTING_CUSTOM already exists for $UPSTREAM_TAG."
+            exit 0
+          fi
+
+          STAGING="auto-sync/${UPSTREAM_TAG}"
+          RELEASE_TAG="${UPSTREAM_TAG}-custom.1"
+          git branch -D "$STAGING" 2>/dev/null || true
+          git checkout -b "$STAGING"
+
+          if ! git merge --no-edit "$UPSTREAM_TAG"; then
+            CONFLICTS="$(git diff --name-only --diff-filter=U || true)"
+            git merge --abort || true
+            TITLE="[自动同步] 合并上游 ${UPSTREAM_TAG} 出现冲突"
+            OPEN_COUNT="$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number --jq 'length')"
+            if [ "${OPEN_COUNT:-0}" -eq 0 ]; then
+              BODY="$(printf '定时同步检测到上游正式版 **%s**，但在合并到 `custom/main` 时遇到冲突，`custom/main` 未被修改。\n\n### 冲突文件\n```\n%s\n```\n\n### 本地处理参考\n```powershell\ngit fetch upstream\ngit checkout custom/main\ngit merge %s\n# 解决冲突并跑完检查后推送：\ngit push origin custom/main\ngit tag %s\ngit push origin %s\n```\n\nWorkflow: %s/%s/actions/runs/%s\n' \
+                "$UPSTREAM_TAG" "$CONFLICTS" "$UPSTREAM_TAG" "$RELEASE_TAG" "$RELEASE_TAG" \
+                "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+              gh issue create --title "$TITLE" --body "$BODY"
+            else
+              echo "Reminder issue already exists for $UPSTREAM_TAG."
+            fi
+            exit 0
+          fi
+
+          git push --force origin "HEAD:refs/heads/${STAGING}"
+          {
+            echo "has_update=true"
+            echo "upstream_tag=${UPSTREAM_TAG}"
+            echo "release_tag=${RELEASE_TAG}"
+            echo "staging_branch=${STAGING}"
+          } >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: sync
+    if: needs.sync.outputs.has_update == 'true'
+    uses: ./.github/workflows/custom-release.yml
+    with:
+      tag: ${{ needs.sync.outputs.release_tag }}
+      source_ref: ${{ needs.sync.outputs.staging_branch }}
+    secrets:
+      MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+
+  finalize:
+    needs: [sync, release]
+    if: always() && needs.sync.outputs.has_update == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: custom/main
+          fetch-depth: 0
+
+      - name: Advance custom/main on success or open Issue on failure
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_TAG: ${{ needs.sync.outputs.upstream_tag }}
+          RELEASE_TAG: ${{ needs.sync.outputs.release_tag }}
+          STAGING: ${{ needs.sync.outputs.staging_branch }}
+          RELEASE_RESULT: ${{ needs.release.result }}
+        run: |
+          set -euo pipefail
+          if [ "$RELEASE_RESULT" = "success" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git fetch origin "$STAGING"
+            git merge --ff-only "origin/${STAGING}"
+            git push origin custom/main
+            git push origin --delete "$STAGING" || true
+            echo "Merged $UPSTREAM_TAG into custom/main and released $RELEASE_TAG."
+            exit 0
+          fi
+
+          TITLE="[自动同步] 合并上游 ${UPSTREAM_TAG} 后构建或发布失败"
+          OPEN_COUNT="$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number --jq 'length')"
+          if [ "${OPEN_COUNT:-0}" -eq 0 ]; then
+            BODY="$(printf '自动合并上游正式版 **%s** 无 Git 冲突，但在构建/签名/发布 **%s** 时失败（状态：`%s`）。\n\n`custom/main` 保持不变，合并候选分支保留在 `%s` 供排查。\n\n查看运行日志：%s/%s/actions/runs/%s\n' \
+              "$UPSTREAM_TAG" "$RELEASE_TAG" "$RELEASE_RESULT" "$STAGING" \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+            gh issue create --title "$TITLE" --body "$BODY"
+          else
+            echo "Failure reminder issue already exists for $UPSTREAM_TAG."
+          fi
+          exit 1
