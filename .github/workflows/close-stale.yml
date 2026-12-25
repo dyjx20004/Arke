@@ -3,8 +3,9 @@
 name: close stale issues
 
 on:
-  schedule:
-    - cron: "17 3 * * *"
+  # Disabled on custom fork; run manually via workflow_dispatch.
+  # schedule:
+  #   - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
       dry_run:

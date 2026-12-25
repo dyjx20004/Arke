@@ -14,8 +14,9 @@ on:
       - rust-toolchain.toml
       - .cargo/config.toml
       - .github/workflows/release-cache.yml
-  schedule:
-    - cron: "0 20 * * 1,4"
+  # Disabled on custom fork; run manually via workflow_dispatch.
+  # schedule:
+  #   - cron: "0 20 * * 1,4"
   workflow_dispatch:
 
 permissions:

@@ -6,8 +6,8 @@ name: sync-upstream
 
 on:
   schedule:
-    # Daily at 02:00 UTC (10:00 Beijing time).
-    - cron: "0 2 * * *"
+    # Daily at 02:17 UTC (10:17 Beijing time), off the top-of-hour queue spike.
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -82,12 +82,21 @@ jobs:
             CONFLICTS="$(git diff --name-only --diff-filter=U || true)"
             git merge --abort || true
             TITLE="[自动同步] 合并上游 ${UPSTREAM_TAG} 出现冲突"
-            OPEN_COUNT="$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number --jq 'length')"
-            if [ "${OPEN_COUNT:-0}" -eq 0 ]; then
-              BODY="$(printf '定时同步检测到上游正式版 **%s**，但在合并到 `custom/main` 时遇到冲突，`custom/main` 未被修改。\n\n### 冲突文件\n```\n%s\n```\n\n### 本地处理参考\n```powershell\ngit fetch upstream\ngit checkout custom/main\ngit merge %s\n# 解决冲突并跑完检查后推送：\ngit push origin custom/main\ngit tag %s\ngit push origin %s\n```\n\nWorkflow: %s/%s/actions/runs/%s\n' \
-                "$UPSTREAM_TAG" "$CONFLICTS" "$UPSTREAM_TAG" "$RELEASE_TAG" "$RELEASE_TAG" \
-                "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
-              gh issue create --title "$TITLE" --body "$BODY"
+            BODY="$(printf '定时同步检测到上游正式版 **%s**，但在合并到 `custom/main` 时遇到冲突，`custom/main` 未被修改。\n\n### 冲突文件\n```\n%s\n```\n\n### 本地处理参考\n```powershell\ngit fetch upstream\ngit checkout custom/main\ngit merge %s\n# 解决冲突并跑完检查后推送：\ngit push origin custom/main\ngit tag %s\ngit push origin %s\n```\n\nWorkflow: %s/%s/actions/runs/%s\n' \
+              "$UPSTREAM_TAG" "$CONFLICTS" "$UPSTREAM_TAG" "$RELEASE_TAG" "$RELEASE_TAG" \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+            {
+              echo "### ${TITLE}"
+              echo ""
+              echo "$BODY"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=Upstream merge conflict::Conflicts merging ${UPSTREAM_TAG}: ${CONFLICTS//$'\n'/, }"
+            OPEN_COUNT="$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number --jq 'length' 2>/dev/null || echo "err")"
+            if [ "$OPEN_COUNT" = "0" ]; then
+              gh issue create --title "$TITLE" --body "$BODY" \
+                || echo "Warning: could not open reminder issue (Issues may be disabled on this fork)."
+            elif [ "$OPEN_COUNT" = "err" ]; then
+              echo "Warning: skipped reminder issue creation (Issues may be disabled or inaccessible on this fork)."
             else
               echo "Reminder issue already exists for $UPSTREAM_TAG."
             fi
@@ -144,12 +153,20 @@ jobs:
           fi
 
           TITLE="[自动同步] 合并上游 ${UPSTREAM_TAG} 后构建或发布失败"
-          OPEN_COUNT="$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number --jq 'length')"
-          if [ "${OPEN_COUNT:-0}" -eq 0 ]; then
-            BODY="$(printf '自动合并上游正式版 **%s** 无 Git 冲突，但在构建/签名/发布 **%s** 时失败（状态：`%s`）。\n\n`custom/main` 保持不变，合并候选分支保留在 `%s` 供排查。\n\n查看运行日志：%s/%s/actions/runs/%s\n' \
-              "$UPSTREAM_TAG" "$RELEASE_TAG" "$RELEASE_RESULT" "$STAGING" \
-              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
-            gh issue create --title "$TITLE" --body "$BODY"
+          BODY="$(printf '自动合并上游正式版 **%s** 无 Git 冲突，但在构建/签名/发布 **%s** 时失败（状态：`%s`）。\n\n`custom/main` 保持不变，合并候选分支保留在 `%s` 供排查。\n\n查看运行日志：%s/%s/actions/runs/%s\n' \
+            "$UPSTREAM_TAG" "$RELEASE_TAG" "$RELEASE_RESULT" "$STAGING" \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          {
+            echo "### ${TITLE}"
+            echo ""
+            echo "$BODY"
+          } >> "$GITHUB_STEP_SUMMARY"
+          OPEN_COUNT="$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number --jq 'length' 2>/dev/null || echo "err")"
+          if [ "$OPEN_COUNT" = "0" ]; then
+            gh issue create --title "$TITLE" --body "$BODY" \
+              || echo "Warning: could not open failure issue (Issues may be disabled on this fork)."
+          elif [ "$OPEN_COUNT" = "err" ]; then
+            echo "Warning: skipped failure issue creation (Issues may be disabled or inaccessible on this fork)."
           else
             echo "Failure reminder issue already exists for $UPSTREAM_TAG."
           fi

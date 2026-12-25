@@ -234,11 +234,9 @@ mod tests {
     #[test]
     fn extract_excludes_machine_local_fields() {
         let mut s = Settings::default();
-        s.recent.push(std::path::PathBuf::from(r"D:\secret"));
         s.pinned.push(std::path::PathBuf::from(r"D:\work"));
         s.search_excluded.push(std::path::PathBuf::from(r"E:\tmp"));
         s.background_image = Some(std::path::PathBuf::from(r"C:\bg.png"));
-        s.window = None;
         s.redirection_guard_by_policy = true;
         s.taskbar_pins_id = Some("id".into());
         let extracted = extract(&s).unwrap();
@@ -273,7 +271,9 @@ mod tests {
     fn apply_updates_synced_and_preserves_local_fields() {
         let mut local = Settings::default();
         local.pinned.push(std::path::PathBuf::from(r"D:\work"));
-        local.recent.push(std::path::PathBuf::from(r"D:\recent"));
+        local
+            .search_excluded
+            .push(std::path::PathBuf::from(r"D:\excluded"));
         local.theme = ThemeMode::Dark;
         local.material = Material::Acrylic;
 
@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(merged.material, Material::Mica);
         assert_eq!(merged.font, "Segoe UI");
         assert_eq!(merged.pinned, local.pinned);
-        assert_eq!(merged.recent, local.recent);
+        assert_eq!(merged.search_excluded, local.search_excluded);
     }
 
     #[test]
