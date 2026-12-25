@@ -102,7 +102,7 @@
 - **只跟进正式版**：仅筛选 `^v\d+\.\d+\.\d+$` 标签（忽略 `rc` / `nightly` 等预发布版）。
 - **安全合并与发版链路**：
   1. 在临时分支 `auto-sync/<upstream-tag>` 上尝试 `git merge --no-edit <upstream-tag>`；若遇 Git 冲突，不碰 `custom/main`，将冲突文件写入运行摘要（`$GITHUB_STEP_SUMMARY`）并发出 warning，同时容错尝试开（去重）Issue 提醒（即使 Fork 未开启 Issues 也不会报错中止）。
-  2. 合并无冲突后，通过 `workflow_call` 复用 `custom-release.yml` 在 `windows-latest` 上编译、校验 `MINISIGN_SECRET_KEY` 签名并发布 `<upstream-tag>-custom.1`（`--latest`）。
+  2. 合并无冲突后，通过 `workflow_call` 复用 `_custom-release-build.yml` 在 `windows-latest` 上编译、校验 `MINISIGN_SECRET_KEY` 签名并发布 `<upstream-tag>-custom.1`（`--latest`）。
   3. 只有构建发布成功后才快进合入 `custom/main` 并清理临时分支；若构建失败则保持 `custom/main` 不变，保留临时分支，写入运行摘要并容错尝试开（去重）Issue 提醒。
 - **Fork 定时任务约定**：上游自带的 `ci.yml`、`close-stale.yml`、`release-cache.yml`、`top-requests.yml` 均已注释 `schedule`（仅保留手动 `workflow_dispatch`），避免在默认分支为 `custom/main` 的 Fork 上刷屏失败通知并浪费额度。
 - **注意**：上游合并成功后，你本机下次继续二开前先执行 `git pull origin custom/main`。

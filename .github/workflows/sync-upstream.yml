@@ -114,7 +114,7 @@ jobs:
   release:
     needs: sync
     if: needs.sync.outputs.has_update == 'true'
-    uses: ./.github/workflows/custom-release.yml
+    uses: ./.github/workflows/_custom-release-build.yml
     with:
       tag: ${{ needs.sync.outputs.release_tag }}
       source_ref: ${{ needs.sync.outputs.staging_branch }}
