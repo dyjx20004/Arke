@@ -2199,8 +2199,9 @@ impl SettingsStore {
         self.update(|st| st.forget_share(share), cx);
     }
 
-    /// Writes the settings shortly, as one write with any change that follows.
-    fn schedule_save(&mut self, cx: &mut Context<Self>) {
+    /// Writes the settings shortly, as one write with any change that follows, without notifying
+    /// cloud sync (used when applying settings just pulled from the cloud).
+    fn schedule_save_only(&mut self, cx: &mut Context<Self>) {
         let Some(path) = self.path.clone() else {
             return;
         };
@@ -2219,10 +2220,16 @@ impl SettingsStore {
         });
         // A newer change replaces the pending write.
         self.save_task = Some(task);
+    }
+
+    /// Writes the settings shortly, as one write with any change that follows, and notifies cloud sync.
+    fn schedule_save(&mut self, cx: &mut Context<Self>) {
+        self.schedule_save_only(cx);
         crate::custom::account::AccountStore::note_settings_changed(cx);
     }
 
-    /// Applies settings pulled from cloud sync and schedules a local save without re-uploading.
+    /// Applies settings pulled from cloud sync and schedules a local save without re-uploading
+    /// or re-entering `AccountStore::update`.
     pub(crate) fn apply_synced(&mut self, value: Settings, cx: &mut Context<Self>) {
         if self.settings == value {
             return;
@@ -2230,7 +2237,7 @@ impl SettingsStore {
         self.settings = value;
         cx.notify();
         if self.loaded {
-            self.schedule_save(cx);
+            self.schedule_save_only(cx);
         }
     }
 

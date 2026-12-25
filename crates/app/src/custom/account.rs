@@ -115,7 +115,6 @@ pub(crate) struct AccountStore {
     upload_task: Option<Task<()>>,
     startup_task: Option<Task<()>>,
     cancel_login: Arc<AtomicBool>,
-    applying_remote: bool,
 }
 
 fn dir_beside_settings() -> Option<PathBuf> {
@@ -293,7 +292,6 @@ impl AccountStore {
             upload_task: None,
             startup_task: None,
             cancel_login: Arc::new(AtomicBool::new(false)),
-            applying_remote: false,
         });
         cx.set_global(GlobalAccount(store.clone()));
 
@@ -382,7 +380,7 @@ impl AccountStore {
             return;
         };
         entity.update(cx, |this, cx| {
-            if this.applying_remote || !this.connected || !this.meta.auto_sync {
+            if !this.connected || !this.meta.auto_sync {
                 return;
             }
             this.schedule_upload(cx);
@@ -770,11 +768,9 @@ impl AccountStore {
             let local = settings_entity.read(cx).settings.clone();
             match sync_scope::apply(&local, &remote_settings) {
                 Ok(merged) => {
-                    self.applying_remote = true;
                     settings_entity.update(cx, |store, cx| {
                         store.apply_synced(merged, cx);
                     });
-                    self.applying_remote = false;
                 }
                 Err(err) => {
                     self.status = SyncStatus::Error(SyncError::BadResponse(err.to_string()));
@@ -783,5 +779,34 @@ impl AccountStore {
         }
         self.persist_meta();
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::ThemeMode;
+
+    #[gpui::test]
+    fn applying_remote_settings_does_not_reenter_account_store(cx: &mut gpui::TestAppContext) {
+        let dir =
+            std::env::temp_dir().join(format!("arke-account-sync-test-{}", std::process::id()));
+        let path = dir.join("settings.json");
+        let (settings, account) = cx.update(|cx| {
+            let settings = SettingsStore::init(Some(path), cx);
+            settings.update(cx, SettingsStore::mark_loaded);
+            let account = AccountStore::init(cx);
+            (settings, account)
+        });
+        let remote = serde_json::json!({ "theme": "light" });
+        account.update(cx, |store, cx| {
+            store.finish_sync_outcome(
+                SyncOutcome::synced("gist-1".to_owned(), "hash-1".to_owned(), Some(remote)),
+                cx,
+            );
+        });
+        let theme = cx.update(|cx| settings.read(cx).settings.theme);
+        assert_eq!(theme, ThemeMode::Light);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
